@@ -1,4 +1,4 @@
-# Volume por Produto — Power BI | 2.0.0.0
+# Volume por Produto — Power BI | 2.1.0.0
 
 Visual personalizado, independente de UDFs DAX. Compilado com Power BI visuals SDK 7.2.2 (API 5.11.1). Mantém o GUID da versão 1 para permitir sua atualização.
 
@@ -6,24 +6,24 @@ Visual personalizado, independente de UDFs DAX. Compilado com Power BI visuals S
 
 1. No Power BI Desktop, em Visualizações > … > Importar um visual de um arquivo, selecione o arquivo .pbiviz.
 2. Insira o visual ou atualize o existente, conferindo os vínculos:
-   - Variedade (eixo X opcional): [VARIEDADES PREVISÃO]
-   - Classificação (legenda ou eixo X): [CLASSIFICAÇÃO]
-   - Realizado (Kg): [KG PREV. ORIG.]
-   - Prev. Rev. (Kg): [KG PREV. REV.]
+   - Eixo X (opcional): [VARIEDADES PREVISÃO]
+   - Legenda: [CLASSIFICAÇÃO]
+   - Produzido: [KG PREV. ORIG.]
+   - Meta: [KG PREV. REV.]
    - Campos adicionais de tooltip: até dez campos agregados/medidas (opcionais).
-3. Sem Variedade, cada Classificação ocupa uma posição no eixo X. Com Variedade, as quatro classificações ficam agrupadas por produto. Os nomes reconhecidos são UK/USA/RIK, EU/COA, EU (-)/CRZ e GEN/RX (sem distinção entre maiúsculas e minúsculas; espaços externos ignorados).
+3. Sem Eixo X, cada categoria da Legenda ocupa uma posição horizontal. Com Eixo X, as categorias são agrupadas por produto. Qualquer nome de categoria é aceito. Até quatro categorias usam as quatro cores ajustáveis (preservando as cores originais para UK/USA/RIK, EU/COA, EU (-)/CRZ e GEN/RX); acima de quatro, o visual usa a paleta do tema Power BI. No modo de volume, a legenda inclui os nomes das medidas vinculadas: Meta com hachura #4D5A6C sobre #EEF2F6, Produzido com preenchimento #4D5A6C, além dos marcadores das categorias.
 
 ## Formatar visual
 
 - **Gráfico:** Volume (prev. revisada atrás do realizado), Atingimento (%), Desvio (Kg), Desvio (%); layout agrupado ou pequenos múltiplos (escala Y comum); controles na tela; ligar/desligar legenda, eixo e rótulos.
-- **Colunas:** larguras independentes, espaçamento, opacidade, hachura, borda, referência tracejada da previsão, densidade.
+- **Colunas:** larguras independentes, espaçamento, opacidade, hachura, borda, referência tracejada da meta, densidade e arredondamento externo em pixels (0 = reto), aplicado também aos marcadores da legenda.
 - **Cores:** quatro classificações e cores de desvios positivas/negativas.
-- **Rótulos:** valor principal, percentagem de atingimento, desvios Kg/%; posição, família/tamanho de fonte, unidades e casas decimais. Use zoom ou densidade maior para exibir rótulos quando não há espaço suficiente.
-- **Eixos:** eixo X horizontal/45°/90°, quebra, fonte; escala Y automática ou manual incluindo zero, unidade, grade, fonte e título. Limites manuais podem recortar valores (aviso no visual).
-- **Legenda:** posição (superior, inferior, esquerda, direita), fonte.
+- **Rótulos:** valor principal, percentagem de atingimento, desvios Kg/%; posição, família/tamanho de fonte, negrito, itálico, sublinhado, cor, unidades e casas decimais. Use zoom ou densidade maior para exibir rótulos quando não há espaço suficiente.
+- **Eixos:** eixo X horizontal/45°/90°, quebra, fonte; escala Y automática ou manual incluindo zero, unidade, grade, fonte, títulos X/Y editáveis, com formatação independente de fonte, negrito, itálico, sublinhado e cor. Limites manuais podem recortar valores (aviso no visual).
+- **Legenda:** posição (superior, inferior, esquerda, direita), fonte, negrito, itálico, sublinhado e cor.
 - **Ordenação e navegação:** ordenar por realizado, previsão, desvios, atingimento, nome ou ordem do modelo; direção, Top N e zoom horizontal.
 - **Indicadores consolidados:** KPIs opcionais, com barra de progresso.
-- **Interatividade:** seleção, opacidade de itens não selecionados, tooltip enriquecido e realce cruzado.
+- **Interatividade:** seleção em negrito (rótulos e contorno das barras), opacidade de itens não selecionados, tooltip enriquecido sem atingimento e realce cruzado. A opção de negrito de seleção pode ser desligada.
 
 ## Cálculos e comportamento
 
@@ -31,9 +31,9 @@ Visual personalizado, independente de UDFs DAX. Compilado com Power BI visuals S
 - Desvio Kg = Realizado − Prev. Rev.
 - Desvio % = (Realizado − Prev. Rev.) / Prev. Rev. × 100.
 - Previsão zero ou ausente torna as razões indefinidas (—); valores ausentes não são convertidos em zero.
-- KPIs e ordenação calculam somas dos valores entregues pelo modelo semântico para as combinações reconhecidas. Top N modifica apenas a exibição, não o consolidado. Para medidas não aditivas, esse consolidado pode diferir de uma medida DAX recalculada no total. Há limite de redução de dados do Power BI (até 1.000 itens por eixo).
+- KPIs e ordenação calculam somas dos valores entregues pelo modelo semântico para as combinações exibidas pelo modelo. Top N modifica apenas a exibição, não o consolidado. Para medidas não aditivas, esse consolidado pode diferir de uma medida DAX recalculada no total. Há limite de redução de dados do Power BI (até 1.000 itens por eixo).
 - Use Ctrl para seleção múltipla, clique no nome da variedade para selecioná-la inteira e clique no fundo para limpar. As interações dependem da configuração do relatório. Realce cruzado utiliza valores de destaque recebidos do host; razões requerem os dois valores de destaque.
-- Layout se adapta ao contêiner; quando a quantidade de produtos, densidade ou zoom exige mais espaço, há rolagem. Os pequenos múltiplos têm escala compartilhada por classificação e são ignorados no modo somente classificação.
+- Layout se adapta ao contêiner; quando a quantidade de produtos, densidade ou zoom exige mais espaço, há rolagem. Os pequenos múltiplos têm escala compartilhada por categoria e são ignorados no modo somente classificação.
 - O gráfico não é um Button Slicer nativo; substitui o visual de gráfico, não as UDFs de imagens existentes.
 
 ## Desenvolvimento

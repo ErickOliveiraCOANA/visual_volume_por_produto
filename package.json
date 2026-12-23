@@ -1,7 +1,7 @@
 {
   "name": "volume-pbiviz",
-  "version": "2.0.0",
-  "description": "Visual personalizado para Power BI: volume por variedade e classificação",
+  "version": "2.1.0",
+  "description": "Visual personalizado para Power BI: volume por variedade e classifica\u00e7\u00e3o",
   "main": "index.js",
   "scripts": {
     "package": "pbiviz package",

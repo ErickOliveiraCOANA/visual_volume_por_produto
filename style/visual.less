@@ -21,3 +21,10 @@
 .vpp-multiples{display:grid;gap:8px;padding:1px}.vpp-panel{border:1px solid #dbe2e9;border-radius:4px;min-width:0;overflow:hidden}.vpp-panel-title{font-size:12px;font-weight:600;padding:5px 8px}.vpp-pane{overflow:auto}
 .vpp-tooltip{position:absolute;z-index:5;pointer-events:none;min-width:185px;max-width:95%;max-height:100%;overflow:hidden;padding:10px;border:1px solid #dce3ea;border-radius:5px;box-shadow:0 3px 12px #0002;font-size:11px}
 .vpp-tooltip strong{display:block;margin-bottom:6px;font-size:12px}.vpp-tip-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;line-height:1.6}
+.vpp-measure-keys,.vpp-category-keys{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:5px 12px}
+.vpp-measure-keys+.vpp-category-keys{border-left:1px solid #d8dee6;padding-left:12px}
+.vpp-side .vpp-measure-keys,.vpp-side .vpp-category-keys{flex-direction:column;align-items:flex-start}
+.vpp-side .vpp-measure-keys+.vpp-category-keys{border-left:0;border-top:1px solid #d8dee6;padding-left:0;padding-top:5px}
+.vpp-key{white-space:normal}.vpp-swatch{flex-shrink:0}
+.vpp-selected .vpp-bar{paint-order:stroke fill;stroke:currentColor;stroke-width:2px;stroke-linejoin:round}
+.vpp-root > .vpp-legend{max-height:35%;overflow:auto}

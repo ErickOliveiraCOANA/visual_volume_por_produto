@@ -137,6 +137,14 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
         "default": 18,
         "min": 12,
         "max": 100
+      },
+      {
+        "key": "arredondamento",
+        "label": "Arredondamento externo (px)",
+        "kind": "number",
+        "default": 0,
+        "min": 0,
+        "max": 50
       }
     ]
   },
@@ -146,25 +154,25 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
     "items": [
       {
         "key": "uk",
-        "label": "UK/USA/RIK",
+        "label": "Cor 1 (UK/USA/RIK)",
         "kind": "color",
         "default": "#CF3D51"
       },
       {
         "key": "eu",
-        "label": "EU/COA",
+        "label": "Cor 2 (EU/COA)",
         "kind": "color",
         "default": "#16864E"
       },
       {
         "key": "crz",
-        "label": "EU (-)/CRZ",
+        "label": "Cor 3 (EU (-)/CRZ)",
         "kind": "color",
         "default": "#1475D3"
       },
       {
         "key": "gen",
-        "label": "GEN/RX",
+        "label": "Cor 4 (GEN/RX)",
         "kind": "color",
         "default": "#801B91"
       },
@@ -244,11 +252,11 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
           },
           {
             "value": "realizado",
-            "displayName": "Realizado"
+            "displayName": "Produzido"
           },
           {
             "value": "previsao",
-            "displayName": "Prev. Rev."
+            "displayName": "Meta"
           },
           {
             "value": "atingimento",
@@ -319,6 +327,30 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
             "displayName": "Milhões Kg"
           }
         ]
+      },
+      {
+        "key": "negrito",
+        "label": "Negrito",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "italico",
+        "label": "Itálico",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "sublinhado",
+        "label": "Sublinhado",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "corFonte",
+        "label": "Cor da fonte",
+        "kind": "color",
+        "default": "#172B4D"
       }
     ]
   },
@@ -495,6 +527,192 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
         "default": 1,
         "min": 0,
         "max": 3
+      },
+      {
+        "key": "negritoX",
+        "label": "Negrito — eixo X",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "italicoX",
+        "label": "Itálico — eixo X",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "sublinhadoX",
+        "label": "Sublinhado — eixo X",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "corFonteX",
+        "label": "Cor da fonte — eixo X",
+        "kind": "color",
+        "default": "#172B4D"
+      },
+      {
+        "key": "negritoY",
+        "label": "Negrito — eixo Y",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "italicoY",
+        "label": "Itálico — eixo Y",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "sublinhadoY",
+        "label": "Sublinhado — eixo Y",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "corFonteY",
+        "label": "Cor da fonte — eixo Y",
+        "kind": "color",
+        "default": "#52647B"
+      },
+      {
+        "key": "tituloX",
+        "label": "Mostrar título eixo X",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "textoTituloX",
+        "label": "Texto do título eixo X",
+        "kind": "text",
+        "default": ""
+      },
+      {
+        "key": "textoTituloY",
+        "label": "Texto do título eixo Y",
+        "kind": "text",
+        "default": ""
+      },
+      {
+        "key": "negritoTituloX",
+        "label": "Negrito — título X",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "italicoTituloX",
+        "label": "Itálico — título X",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "sublinhadoTituloX",
+        "label": "Sublinhado — título X",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "corFonteTituloX",
+        "label": "Cor da fonte — título X",
+        "kind": "color",
+        "default": "#172B4D"
+      },
+      {
+        "key": "tamanhoTituloX",
+        "label": "Tamanho — título X",
+        "kind": "number",
+        "default": 12,
+        "min": 8,
+        "max": 30
+      },
+      {
+        "key": "familiaTituloX",
+        "label": "Família da fonte — título X",
+        "kind": "enum",
+        "default": "Segoe UI",
+        "items": [
+          {
+            "value": "Segoe UI",
+            "displayName": "Segoe UI"
+          },
+          {
+            "value": "Arial",
+            "displayName": "Arial"
+          },
+          {
+            "value": "Calibri",
+            "displayName": "Calibri"
+          },
+          {
+            "value": "Verdana",
+            "displayName": "Verdana"
+          },
+          {
+            "value": "Tahoma",
+            "displayName": "Tahoma"
+          }
+        ]
+      },
+      {
+        "key": "negritoTituloY",
+        "label": "Negrito — título Y",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "italicoTituloY",
+        "label": "Itálico — título Y",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "sublinhadoTituloY",
+        "label": "Sublinhado — título Y",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "corFonteTituloY",
+        "label": "Cor da fonte — título Y",
+        "kind": "color",
+        "default": "#52647B"
+      },
+      {
+        "key": "tamanhoTituloY",
+        "label": "Tamanho — título Y",
+        "kind": "number",
+        "default": 12,
+        "min": 8,
+        "max": 30
+      },
+      {
+        "key": "familiaTituloY",
+        "label": "Família da fonte — título Y",
+        "kind": "enum",
+        "default": "Segoe UI",
+        "items": [
+          {
+            "value": "Segoe UI",
+            "displayName": "Segoe UI"
+          },
+          {
+            "value": "Arial",
+            "displayName": "Arial"
+          },
+          {
+            "value": "Calibri",
+            "displayName": "Calibri"
+          },
+          {
+            "value": "Verdana",
+            "displayName": "Verdana"
+          },
+          {
+            "value": "Tahoma",
+            "displayName": "Tahoma"
+          }
+        ]
       }
     ]
   },
@@ -561,6 +779,30 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
         "default": 11,
         "min": 8,
         "max": 22
+      },
+      {
+        "key": "negrito",
+        "label": "Negrito",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "italico",
+        "label": "Itálico",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "sublinhado",
+        "label": "Sublinhado",
+        "kind": "bool",
+        "default": false
+      },
+      {
+        "key": "corFonte",
+        "label": "Cor da fonte",
+        "kind": "color",
+        "default": "#4D5A6C"
       }
     ]
   },
@@ -580,11 +822,11 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
           },
           {
             "value": "realizado",
-            "displayName": "Realizado"
+            "displayName": "Produzido"
           },
           {
             "value": "previsao",
-            "displayName": "Prev. Rev."
+            "displayName": "Meta"
           },
           {
             "value": "desvioKg",
@@ -644,13 +886,13 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
       },
       {
         "key": "realizado",
-        "label": "Realizado",
+        "label": "Produzido",
         "kind": "bool",
         "default": true
       },
       {
         "key": "previsao",
-        "label": "Prev. Rev.",
+        "label": "Meta",
         "kind": "bool",
         "default": true
       },
@@ -707,6 +949,12 @@ export const GROUPS:{name:string;label:string;items:Spec[]}[] = [
       {
         "key": "highlight",
         "label": "Realce cruzado",
+        "kind": "bool",
+        "default": true
+      },
+      {
+        "key": "negritoSelecao",
+        "label": "Destacar seleção em negrito",
         "kind": "bool",
         "default": true
       }

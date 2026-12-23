@@ -1,12 +1,12 @@
 import json,zipfile,glob,os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-f=glob.glob(str(Path(__file__).resolve().parents[1]/'dist'/'*.2.0.0.0.pbiviz'))[0]
+f=glob.glob(str(Path(__file__).resolve().parents[1]/'dist'/'*.2.1.0.0.pbiviz'))[0]
 with zipfile.ZipFile(f) as z:
  assert z.testzip() is None
  p=json.loads(z.read('package.json')); meta=json.loads(z.read(p['resources'][0]['file']))
  assert meta['visual']['guid']==p['visual']['guid']
- assert meta['visual']['version']=='2.0.0.0'
+ assert meta['visual']['version']=='2.1.0.0'
  js=meta['content']['js']; css=meta['content']['css']; guid=p['visual']['guid']
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     let selected=[],cb;
     const selection={getSelectionIds:()=>selected,registerOnSelectCallback:x=>cb=x,clear:()=>{selected=[];cb?.(selected);return Promise.resolve([])},select:(a,m)=>{selected=m?[...selected,a]:[a];cb?.(selected);return Promise.resolve(selected)},showContextMenu:()=>Promise.resolve({})};
     window.tip=null;window.fail=[];
-    const host={instanceId:'test1',hostCapabilities:{allowInteractions:true},colorPalette:{isHighContrast:false,foreground:{value:'#000'},background:{value:'#fff'}},createSelectionManager:()=>selection,createSelectionIdBuilder:()=>({p:null,c:null,withCategory(a,i){this.p=a.values[i];return this;},withSeries(v,g){this.c=g.name;return this;},createSelectionId(){return id(this.p,this.c);}}),tooltipService:{enabled:()=>true,show:o=>window.tip=o,move:o=>window.tip=o,hide:()=>window.tip=null},eventService:{renderingStarted:()=>{},renderingFinished:()=>{},renderingFailed:(o,e)=>window.fail.push(e)}};
+    const host={instanceId:'test1',hostCapabilities:{allowInteractions:true},colorPalette:{isHighContrast:false,foreground:{value:'#000'},background:{value:'#fff'},getColor:name=>({value:({'Norte':'#118DFF','Sul':'#12239E','Leste':'#E66C37','Oeste':'#6B007B','Central':'#E044A7','Externo':'#744EC2'})[name]||'#D64550'})},createSelectionManager:()=>selection,createSelectionIdBuilder:()=>({p:null,c:null,withCategory(a,i){this.p=a.values[i];return this;},withSeries(v,g){this.c=g.name;return this;},createSelectionId(){return id(this.p,this.c);}}),tooltipService:{enabled:()=>true,show:o=>window.tip=o,move:o=>window.tip=o,hide:()=>window.tip=null},eventService:{renderingStarted:()=>{},renderingFinished:()=>{},renderingFailed:(o,e)=>window.fail.push(e)}};
     window.visual=window.powerbi.visuals.plugins[guid].create({element:document.getElementById('target'),host});
     const names=['A15','CTC','ACR','A36','SCR','TIM','CSP','MEL','CDR','VIT','MIX A15/ARD36','MIX CTC/CSP'];
     const sets=[
@@ -39,9 +39,12 @@ with sync_playwright() as pw:
  bar=page.locator('.vpp-point').first
  bar.locator('rect.vpp-focus').hover()
  assert page.locator('.vpp-tooltip').count()==1
- assert '71,19%' in page.locator('.vpp-tooltip').inner_text()
+ assert 'Atingimento' not in page.locator('.vpp-tooltip').inner_text()
+ assert page.locator('.vpp-tooltip .vpp-track').count()==0
  bar.locator('rect.vpp-focus').click()
  assert page.locator('.vpp-point[opacity="0.24"]').count()==47
+ assert page.locator('.vpp-point.vpp-selected').count()==1
+ assert page.locator('.vpp-xlabel[font-weight="700"]').count()==1
  page.locator('.vpp-point').nth(1).locator('rect.vpp-focus').click(modifiers=['Control'])
  assert page.locator('.vpp-point[opacity="1"]').count()==2
  page.locator('.vpp-legend').click(position={'x':5,'y':5})
@@ -53,13 +56,13 @@ with sync_playwright() as pw:
  assert page.locator('.vpp-legend').count()==0
  assert page.locator('.vpp-point text').count()>0
  page.locator('.vpp-point rect.vpp-focus').first.hover()
- assert page.evaluate('window.tip.dataItems.some(x=>x.displayName==="Realizado")')
+ assert page.evaluate('window.tip.dataItems.some(x=>x.displayName==="Produzido")')
  # Validate formatting descriptors against the packaged capability metadata.
  cards=page.evaluate('visual.getFormattingModel().cards')
  assert len(cards)==9
  for card in cards:
   for sl in card['groups'][0]['slices']:
-   assert sl['control']['type'] in ['Dropdown','NumUpDown','ColorPicker','ToggleSwitch']
+   assert sl['control']['type'] in ['Dropdown','NumUpDown','ColorPicker','ToggleSwitch','TextInput']
  # Mode switch, TopN, KPIs and deviation.
  page.set_viewport_size({'width':1104,'height':460})
  page.evaluate('dv.metadata.objects={aparencia:{modo:"atingimento",controles:true,rotulos:true},kpis:{mostrar:true},analise:{topN:3},barras:{linhaMeta:true}};refresh(1104,460)')
@@ -91,7 +94,44 @@ with sync_playwright() as pw:
  # Cross-highlight and high-level validation for responsive resize.
  page.evaluate("""dv.metadata.objects={aparencia:{modo:'volume'}};dv.categorical.values[0].highlights=[5,null,4,null];dv.categorical.values[1].highlights=[10,null,10,null];refresh(640,320)""")
  assert page.locator('rect.vpp-actual[fill-opacity="0.25"]').count()==4
+ # Dynamic category names, host palette (>4 categories), measure names and rounded outer corners.
+ page.evaluate("""const cats=['Norte','Sul','Leste','Oeste','Central','Externo'];const gs=cats.map((name,i)=>({name,values:[{source:{displayName:'Kg produzidos',roles:{realizado:true}},values:[10+i,-15-i]},{source:{displayName:'Planejamento',roles:{previsao:true}},values:[20+i,-10-i]}]}));const vs=gs.flatMap(g=>g.values);vs.source={roles:{classificacao:true},displayName:'Região'};vs.grouped=()=>gs;window.dv={metadata:{objects:{aparencia:{rotulos:true},barras:{arredondamento:5},eixos:{tituloX:true,textoTituloX:'Cultivar',tituloY:true,textoTituloY:'Peso líquido',negritoX:true,italicoY:true,sublinhadoTituloY:true,corFonteX:{solid:{color:'#125678'}},corFonteTituloY:{solid:{color:'#654321'}}},legenda:{negrito:true,corFonte:{solid:{color:'#345678'}}},rotulagem:{negrito:true,italico:true,sublinhado:true,corFonte:{solid:{color:'#113355'}}}}},categorical:{categories:[{source:{roles:{variedade:true},displayName:'Produto'},values:['A','B']}],values:vs}};refresh(1104,460)""")
+ page.set_viewport_size({'width':1104,'height':460})
+ assert page.locator('.vpp-point').count()==12,page.evaluate('window.fail')
+ assert page.locator('.vpp-category-keys .vpp-key').count()==6
+ assert page.locator('.vpp-measure-keys').inner_text()=='Planejamento\nKg produzidos'
+ assert page.locator('.vpp-measure-keys .vpp-swatch').first.evaluate('(e)=>getComputedStyle(e).backgroundImage.includes("rgb(77, 90, 108)")')
+ assert page.locator('.vpp-measure-keys .vpp-swatch').first.evaluate('(e)=>getComputedStyle(e).borderRadius')=='5px'
+ assert page.locator('path.vpp-actual').count()==12
+ assert page.locator('path.vpp-actual[fill="#118DFF"]').count()==2
+ assert page.locator('path.vpp-actual[fill="#744EC2"]').count()==2
+ assert page.locator('.vpp-xtitle').text_content()=='Cultivar'
+ assert page.locator('.vpp-ytitle').text_content()=='Peso líquido'
+ assert page.locator('.vpp-ytitle').get_attribute('text-decoration')=='underline'
+ assert page.locator('.vpp-ytitle').get_attribute('fill')=='#654321'
+ assert page.locator('.vpp-xlabel').first.get_attribute('fill')=='#125678'
+ assert page.locator('.vpp-point text').first.get_attribute('fill')=='#113355'
+ assert page.locator('.vpp-point text').first.get_attribute('font-style')=='italic'
+ page.locator('.vpp-point rect.vpp-focus').first.hover()
+ assert 'Atingimento' not in page.locator('.vpp-tooltip').inner_text()
+ assert 'Kg produzidos' in page.locator('.vpp-tooltip').inner_text()
+ assert 'Planejamento' in page.locator('.vpp-tooltip').inner_text()
+ page.screenshot(path='/tmp/vpp-v21.png')
+ page.evaluate('dv.metadata.objects.aparencia.layout="multiples";refresh(1104,460)')
+ assert page.locator('.vpp-panel').count()==6
+ # Non-original categories <=4, use custom first four colors.
+ page.evaluate("""const gs=dv.categorical.values.grouped().slice(0,3);const vs=gs.flatMap(g=>g.values);vs.source={roles:{classificacao:true}};vs.grouped=()=>gs;dv.categorical.values=vs;dv.metadata.objects={barras:{arredondamento:0},cores:{uk:{solid:{color:'#123456'}}}};refresh(1104,460)""")
+ assert page.locator('.vpp-point').count()==6
+ assert page.locator('rect.vpp-actual[fill="#123456"]').count()==2
+ assert page.locator('.vpp-swatch').first.evaluate('(e)=>getComputedStyle(e).borderRadius')=='0px'
+ # Eixo X only and arbitrary categories as the only legend axis.
+ page.evaluate("""dv.categorical.values=[{source:{displayName:'Produção',roles:{realizado:true}},values:[10,20]},{source:{displayName:'Meta',roles:{previsao:true}},values:[15,25]}];refresh(1104,460)""")
+ assert page.locator('.vpp-point').count()==2
+ assert page.locator('.vpp-category-keys').count()==0
+ page.evaluate("""dv.categorical.categories=[{source:{roles:{classificacao:true},displayName:'Região'},values:['Leste','Oeste']}];refresh(1104,460)""")
+ assert page.locator('.vpp-point').count()==2
+ assert page.locator('.vpp-category-keys .vpp-key').count()==2
  assert not page.evaluate('window.fail'),page.evaluate('window.fail')
  assert not err,err
- print('PASS: cross-highlight, v2 package, render, rich/native tooltip, selection, resize, scroll, 9 formatting cards, four modes, Top N, KPIs, toolbar, small multiples, classification only, null/zero handling, extra tooltip fields, manual limits, custom colors.')
+ print('PASS: 2.1 dynamic colors, typography, title, measure legend, rounded bars, selection, and cross-highlight, v2 package, render, rich/native tooltip, selection, resize, scroll, 9 formatting cards, four modes, Top N, KPIs, toolbar, small multiples, classification only, null/zero handling, extra tooltip fields, manual limits, custom colors.')
  browser.close()

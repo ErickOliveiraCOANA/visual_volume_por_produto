@@ -2,22 +2,22 @@
   "dataRoles": [
     {
       "name": "variedade",
-      "displayName": "Variedade (eixo X opcional)",
+      "displayName": "Eixo X",
       "kind": "Grouping"
     },
     {
       "name": "classificacao",
-      "displayName": "Classificação (legenda ou eixo X)",
+      "displayName": "Legenda",
       "kind": "Grouping"
     },
     {
       "name": "realizado",
-      "displayName": "Realizado (Kg)",
+      "displayName": "Produzido",
       "kind": "Measure"
     },
     {
       "name": "previsao",
-      "displayName": "Prev. Rev. (Kg)",
+      "displayName": "Meta",
       "kind": "Measure"
     },
     {
@@ -266,6 +266,12 @@
           "type": {
             "numeric": true
           }
+        },
+        "arredondamento": {
+          "displayName": "Arredondamento externo (px)",
+          "type": {
+            "numeric": true
+          }
         }
       }
     },
@@ -273,7 +279,7 @@
       "displayName": "Cores",
       "properties": {
         "uk": {
-          "displayName": "UK/USA/RIK",
+          "displayName": "Cor 1 (UK/USA/RIK)",
           "type": {
             "fill": {
               "solid": {
@@ -283,7 +289,7 @@
           }
         },
         "eu": {
-          "displayName": "EU/COA",
+          "displayName": "Cor 2 (EU/COA)",
           "type": {
             "fill": {
               "solid": {
@@ -293,7 +299,7 @@
           }
         },
         "crz": {
-          "displayName": "EU (-)/CRZ",
+          "displayName": "Cor 3 (EU (-)/CRZ)",
           "type": {
             "fill": {
               "solid": {
@@ -303,7 +309,7 @@
           }
         },
         "gen": {
-          "displayName": "GEN/RX",
+          "displayName": "Cor 4 (GEN/RX)",
           "type": {
             "fill": {
               "solid": {
@@ -392,11 +398,11 @@
               },
               {
                 "value": "realizado",
-                "displayName": "Realizado"
+                "displayName": "Produzido"
               },
               {
                 "value": "previsao",
-                "displayName": "Prev. Rev."
+                "displayName": "Meta"
               },
               {
                 "value": "atingimento",
@@ -461,6 +467,34 @@
                 "displayName": "Milhões Kg"
               }
             ]
+          }
+        },
+        "negrito": {
+          "displayName": "Negrito",
+          "type": {
+            "bool": true
+          }
+        },
+        "italico": {
+          "displayName": "Itálico",
+          "type": {
+            "bool": true
+          }
+        },
+        "sublinhado": {
+          "displayName": "Sublinhado",
+          "type": {
+            "bool": true
+          }
+        },
+        "corFonte": {
+          "displayName": "Cor da fonte",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
           }
         }
       }
@@ -623,6 +657,202 @@
           "type": {
             "numeric": true
           }
+        },
+        "negritoX": {
+          "displayName": "Negrito — eixo X",
+          "type": {
+            "bool": true
+          }
+        },
+        "italicoX": {
+          "displayName": "Itálico — eixo X",
+          "type": {
+            "bool": true
+          }
+        },
+        "sublinhadoX": {
+          "displayName": "Sublinhado — eixo X",
+          "type": {
+            "bool": true
+          }
+        },
+        "corFonteX": {
+          "displayName": "Cor da fonte — eixo X",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "negritoY": {
+          "displayName": "Negrito — eixo Y",
+          "type": {
+            "bool": true
+          }
+        },
+        "italicoY": {
+          "displayName": "Itálico — eixo Y",
+          "type": {
+            "bool": true
+          }
+        },
+        "sublinhadoY": {
+          "displayName": "Sublinhado — eixo Y",
+          "type": {
+            "bool": true
+          }
+        },
+        "corFonteY": {
+          "displayName": "Cor da fonte — eixo Y",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "tituloX": {
+          "displayName": "Mostrar título eixo X",
+          "type": {
+            "bool": true
+          }
+        },
+        "textoTituloX": {
+          "displayName": "Texto do título eixo X",
+          "type": {
+            "text": true
+          }
+        },
+        "textoTituloY": {
+          "displayName": "Texto do título eixo Y",
+          "type": {
+            "text": true
+          }
+        },
+        "negritoTituloX": {
+          "displayName": "Negrito — título X",
+          "type": {
+            "bool": true
+          }
+        },
+        "italicoTituloX": {
+          "displayName": "Itálico — título X",
+          "type": {
+            "bool": true
+          }
+        },
+        "sublinhadoTituloX": {
+          "displayName": "Sublinhado — título X",
+          "type": {
+            "bool": true
+          }
+        },
+        "corFonteTituloX": {
+          "displayName": "Cor da fonte — título X",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "tamanhoTituloX": {
+          "displayName": "Tamanho — título X",
+          "type": {
+            "numeric": true
+          }
+        },
+        "familiaTituloX": {
+          "displayName": "Família da fonte — título X",
+          "type": {
+            "enumeration": [
+              {
+                "value": "Segoe UI",
+                "displayName": "Segoe UI"
+              },
+              {
+                "value": "Arial",
+                "displayName": "Arial"
+              },
+              {
+                "value": "Calibri",
+                "displayName": "Calibri"
+              },
+              {
+                "value": "Verdana",
+                "displayName": "Verdana"
+              },
+              {
+                "value": "Tahoma",
+                "displayName": "Tahoma"
+              }
+            ]
+          }
+        },
+        "negritoTituloY": {
+          "displayName": "Negrito — título Y",
+          "type": {
+            "bool": true
+          }
+        },
+        "italicoTituloY": {
+          "displayName": "Itálico — título Y",
+          "type": {
+            "bool": true
+          }
+        },
+        "sublinhadoTituloY": {
+          "displayName": "Sublinhado — título Y",
+          "type": {
+            "bool": true
+          }
+        },
+        "corFonteTituloY": {
+          "displayName": "Cor da fonte — título Y",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "tamanhoTituloY": {
+          "displayName": "Tamanho — título Y",
+          "type": {
+            "numeric": true
+          }
+        },
+        "familiaTituloY": {
+          "displayName": "Família da fonte — título Y",
+          "type": {
+            "enumeration": [
+              {
+                "value": "Segoe UI",
+                "displayName": "Segoe UI"
+              },
+              {
+                "value": "Arial",
+                "displayName": "Arial"
+              },
+              {
+                "value": "Calibri",
+                "displayName": "Calibri"
+              },
+              {
+                "value": "Verdana",
+                "displayName": "Verdana"
+              },
+              {
+                "value": "Tahoma",
+                "displayName": "Tahoma"
+              }
+            ]
+          }
         }
       }
     },
@@ -684,6 +914,34 @@
           "type": {
             "numeric": true
           }
+        },
+        "negrito": {
+          "displayName": "Negrito",
+          "type": {
+            "bool": true
+          }
+        },
+        "italico": {
+          "displayName": "Itálico",
+          "type": {
+            "bool": true
+          }
+        },
+        "sublinhado": {
+          "displayName": "Sublinhado",
+          "type": {
+            "bool": true
+          }
+        },
+        "corFonte": {
+          "displayName": "Cor da fonte",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
         }
       }
     },
@@ -700,11 +958,11 @@
               },
               {
                 "value": "realizado",
-                "displayName": "Realizado"
+                "displayName": "Produzido"
               },
               {
                 "value": "previsao",
-                "displayName": "Prev. Rev."
+                "displayName": "Meta"
               },
               {
                 "value": "desvioKg",
@@ -759,13 +1017,13 @@
           }
         },
         "realizado": {
-          "displayName": "Realizado",
+          "displayName": "Produzido",
           "type": {
             "bool": true
           }
         },
         "previsao": {
-          "displayName": "Prev. Rev.",
+          "displayName": "Meta",
           "type": {
             "bool": true
           }
@@ -819,6 +1077,12 @@
         },
         "highlight": {
           "displayName": "Realce cruzado",
+          "type": {
+            "bool": true
+          }
+        },
+        "negritoSelecao": {
+          "displayName": "Destacar seleção em negrito",
           "type": {
             "bool": true
           }
