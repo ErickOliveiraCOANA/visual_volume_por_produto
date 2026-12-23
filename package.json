@@ -1,0 +1,23 @@
+{
+  "name": "volume-pbiviz",
+  "version": "1.0.0",
+  "description": "Visual personalizado para Power BI: volume por variedade e classifica\u00e7\u00e3o",
+  "main": "index.js",
+  "scripts": {
+    "package": "pbiviz package",
+    "lint": "eslint src/visual.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "powerbi-visuals-tools": "^7.2.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "powerbi-visuals-api": "^5.11.1"
+  },
+  "private": true
+}

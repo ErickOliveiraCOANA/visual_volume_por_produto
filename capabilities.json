@@ -1,0 +1,121 @@
+{
+  "dataRoles": [
+    {
+      "name": "variedade",
+      "displayName": "Variedade (eixo X)",
+      "kind": "Grouping"
+    },
+    {
+      "name": "classificacao",
+      "displayName": "Classificação (legenda)",
+      "kind": "Grouping"
+    },
+    {
+      "name": "realizado",
+      "displayName": "Realizado (Kg)",
+      "kind": "Measure"
+    },
+    {
+      "name": "previsao",
+      "displayName": "Prev. Rev. (Kg)",
+      "kind": "Measure"
+    }
+  ],
+  "dataViewMappings": [
+    {
+      "conditions": [
+        {
+          "variedade": {
+            "max": 1,
+            "min": 1
+          },
+          "classificacao": {
+            "max": 1
+          },
+          "realizado": {
+            "max": 1
+          },
+          "previsao": {
+            "max": 1
+          }
+        }
+      ],
+      "categorical": {
+        "categories": {
+          "for": {
+            "in": "variedade"
+          },
+          "dataReductionAlgorithm": {
+            "top": {
+              "count": 1000
+            }
+          }
+        },
+        "values": {
+          "group": {
+            "by": "classificacao",
+            "select": [
+              {
+                "bind": {
+                  "to": "realizado"
+                }
+              },
+              {
+                "bind": {
+                  "to": "previsao"
+                }
+              }
+            ],
+            "dataReductionAlgorithm": {
+              "top": {
+                "count": 100
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "objects": {
+    "aparencia": {
+      "displayName": "Gráfico",
+      "properties": {
+        "legenda": {
+          "displayName": "Mostrar legenda",
+          "type": {
+            "bool": true
+          }
+        },
+        "eixoY": {
+          "displayName": "Mostrar eixo Y",
+          "type": {
+            "bool": true
+          }
+        },
+        "rotulos": {
+          "displayName": "Mostrar valores realizados",
+          "type": {
+            "bool": true
+          }
+        },
+        "ordenar": {
+          "displayName": "Ordenar por realizado (decrescente)",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    }
+  },
+  "privileges": [],
+  "supportsHighlight": false,
+  "supportsKeyboardFocus": true,
+  "tooltips": {
+    "supportedTypes": {
+      "default": true,
+      "canvas": true
+    },
+    "roles": []
+  },
+  "supportsMultiVisualSelection": true
+}
