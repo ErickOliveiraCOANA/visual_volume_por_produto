@@ -16,6 +16,11 @@ type Pair={actual:Val;forecast:Val};
 type Point=Pair&{id:ISelectionId;productId:ISelectionId;product:string;category:number;highlight:Pair|null;extra:{displayName:string;value:string}[]};
 type Product={name:string;id:ISelectionId;points:(Point|undefined)[];index:number};
 type Config=Record<string,Record<string,string|number|boolean>>;
+type CategoryFormat={id:ISelectionId|null;objects?:powerbi.DataViewObjects;name:string};
+function categoryFill(objects?:powerbi.DataViewObjects):string|undefined{
+ const val=objects?.cores?.categoria as {solid?:{color?:string}}|undefined;
+ return typeof val?.solid?.color==="string"?val.solid.color:undefined;
+}
 let counter=0;
 function num(v:unknown):Val{return typeof v==="number"&&Number.isFinite(v)?v:null;}
 function clamp(n:number,a:number,b:number):number{return Math.max(a,Math.min(b,n));}
@@ -55,7 +60,7 @@ export class Visual implements IVisual {
  private config:Config=defaults();private prefix:string;private current?:VisualUpdateOptions;
  private points:{el:SVGGElement;point:Point}[]=[];private labels:{el:SVGTextElement;id:ISelectionId}[]=[];
  private fg="#172B4D";private sub="#52647B";private bg="#FFFFFF";private high=false;private mode="volume";private pattern=0;private tip?:HTMLDivElement;private only=false;
- private categories:string[]=[];private colors:string[]=[];private actualName="Produzido";private forecastName="Meta";private xName="Eixo X";private legendName="Legenda";private hasLegend=true;
+ private categories:string[]=[];private colors:string[]=[];private categoryFormats:CategoryFormat[]=[];private actualName="Produzido";private forecastName="Meta";private xName="Eixo X";private legendName="Legenda";private hasLegend=true;
  private override:Record<string,string|number>={};private incoming=false;
  constructor(o:VisualConstructorOptions){
   this.host=o.host;this.selection=this.host.createSelectionManager();this.prefix="vpp"+(++counter);
@@ -77,6 +82,9 @@ export class Visual implements IVisual {
    const match=ORIGINAL_NAMES.indexOf(name.trim().toUpperCase());if(match>=0){used.add(match);return this.s("cores",COLORKEYS[match]);}return "";
   });
   this.colors=this.colors.map(col=>{if(col)return col;const i=COLORKEYS.findIndex((_,j)=>!used.has(j));used.add(i);return this.s("cores",COLORKEYS[Math.max(0,i)]);});
+  // Scoped values come from the DataView on every update. No index-based storage:
+  // a category retains its override even when the order or filter changes.
+  this.colors=this.colors.map((color,i)=>categoryFill(this.categoryFormats[i]?.objects)??color);
  }
  private sign(v:Val){return this.high?this.fg:this.s("cores",v!==null&&v<0?"negativo":"positivo");}
  private applySelection(){
@@ -110,6 +118,7 @@ export class Visual implements IVisual {
   if(this.current){this.draw(this.current);delete this.override[g+"."+k];}
  }
  private data(o:VisualUpdateOptions):{products:Product[];only:boolean;unknown:number;valid:boolean}{
+  this.categories=[];this.colors=[];this.categoryFormats=[];
   const cat=o.dataViews?.[0]?.categorical?.categories?.[0],vals=o.dataViews?.[0]?.categorical?.values;
   if(!cat||!vals||!cat.values.length)return {products:[],only:false,unknown:0,valid:false};
   const only=!!cat.source.roles?.classificacao&&!cat.source.roles?.variedade;
@@ -117,10 +126,22 @@ export class Visual implements IVisual {
   let unknown=0,actual=false,forecast=false;this.incoming=false;
   const grouped=!only&&!!vals.source;
   this.hasLegend=only||grouped;this.xName=cat.source.displayName||(only?"Legenda":"Eixo X");this.legendName=only?this.xName:vals.source?.displayName||"Legenda";
-  const groups=grouped?vals.grouped():[{name:"",values:Array.from(vals)}];
+  const groups:powerbi.DataViewValueColumnGroup[]=grouped?vals.grouped():[{name:"",values:Array.from(vals)}];
   const display=(v:unknown)=>v===null||v===undefined?"(Em branco)":String(v);
   this.categories=Array.from(new Set(only?products.map(p=>p.name):grouped?groups.map(g=>display(g.name)):[""]));
   if(this.categories.every(c=>ORIGINAL_NAMES.includes(c.trim().toUpperCase())))this.categories.sort((a,b)=>ORIGINAL_NAMES.indexOf(a.trim().toUpperCase())-ORIGINAL_NAMES.indexOf(b.trim().toUpperCase()));
+  this.categoryFormats=this.categories.map(name=>{
+   if(only){
+    const index=products.findIndex(p=>p.name===name);
+    return {name,id:products[index].id,objects:cat.objects?.[index]};
+   }
+   if(grouped){
+    const group=groups.find(g=>display(g.name)===name);
+    // Use the series identity alone, never the X-axis + series combination.
+    return {name,id:this.host.createSelectionIdBuilder().withSeries(vals,group).createSelectionId(),objects:group.objects};
+   }
+   return {name:"Cor das colunas",id:null,objects:o.dataViews?.[0]?.metadata?.objects};
+  });
   this.categoryColors();this.actualName="Produzido";this.forecastName="Meta";
   for(const gr of groups){
    const ac=gr.values.find(v=>v.source.roles?.realizado),fc=gr.values.find(v=>v.source.roles?.previsao);
@@ -325,11 +346,21 @@ export class Visual implements IVisual {
  }
  private hideTip(){this.tip?.remove();this.tip=undefined;this.host.tooltipService.hide({isTouchEvent:false,immediately:true});}
  public getFormattingModel():FormattingModel{
-  return {cards:GROUPS.map(g=>({uid:g.name,displayName:g.label,groups:[{uid:g.name+"_group",displayName:g.label,slices:g.items.map(i=>{
-   const v=this.config[g.name][i.key],descriptor={objectName:g.name,propertyName:i.key};
-   const type=i.kind==="bool"?"ToggleSwitch":i.kind==="number"?"NumUpDown":i.kind==="color"?"ColorPicker":i.kind==="text"?"TextInput":"Dropdown";
-   const value=i.kind==="color"?{value:v}:i.kind==="enum"?i.items?.find(a=>a.value===v):v;
-   return {uid:g.name+"_"+i.key,displayName:i.label,control:{type,properties:{descriptor,value,...(i.kind==="enum"?{items:i.items}:{}),...(i.kind==="text"?{placeholder:"Automático"}:{}),...(i.kind==="number"?{options:{minValue:{type:0,value:i.min},maxValue:{type:1,value:i.max}}}:{})}}};
-  })}],revertToDefaultDescriptors:g.items.map(i=>({objectName:g.name,propertyName:i.key}))}))} as unknown as FormattingModel;
+  return {cards:GROUPS.map(g=>{
+   // Keep legacy declarations readable for old PBIX files, but hide their fixed controls.
+   const items=g.items.filter(i=>g.name!=="cores"||!COLORKEYS.includes(i.key));
+   const slices=items.map(i=>{
+    const v=this.config[g.name][i.key],descriptor={objectName:g.name,propertyName:i.key};
+    const type=i.kind==="bool"?"ToggleSwitch":i.kind==="number"?"NumUpDown":i.kind==="color"?"ColorPicker":i.kind==="text"?"TextInput":"Dropdown";
+    const value=i.kind==="color"?{value:v}:i.kind==="enum"?i.items?.find(a=>a.value===v):v;
+    return {uid:g.name+"_"+i.key,displayName:i.label,control:{type,properties:{descriptor,value,...(i.kind==="enum"?{items:i.items}:{}),...(i.kind==="text"?{placeholder:"Automático"}:{}),...(i.kind==="number"?{options:{minValue:{type:0,value:i.min},maxValue:{type:1,value:i.max}}}:{})}}};
+   });
+   const descriptors=g.items.map(i=>({objectName:g.name,propertyName:i.key}));
+   const dynamic=g.name==="cores"?this.categoryFormats.map((c,i)=>{
+    const descriptor={objectName:"cores",propertyName:"categoria",selector:c.id?c.id.getSelector():null};
+    return {uid:"cores_categoria_"+(c.id?c.id.getKey():"global"),displayName:c.name,control:{type:"ColorPicker",properties:{descriptor,value:{value:this.colors[i]}}}};
+   }):[];
+   return {uid:g.name,displayName:g.label,groups:[{uid:g.name+"_group",displayName:g.label,slices:[...dynamic,...slices]}],revertToDefaultDescriptors:[...descriptors,...dynamic.map(x=>x.control.properties.descriptor)]};
+  })} as unknown as FormattingModel;
  }
 }

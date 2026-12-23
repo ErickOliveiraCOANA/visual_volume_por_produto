@@ -4,7 +4,7 @@
     "displayName": "Volume por Produto",
     "guid": "VolumePorProdutoeb256d92cccb4c449eb213142fabb97a",
     "visualClassName": "Visual",
-    "version": "2.1.0.0",
+    "version": "2.2.0.0",
     "description": "Volume, atingimento e desvios por variedade e classificação, com metas sobrepostas e indicadores.",
     "supportUrl": "https://learn.microsoft.com/power-bi/developer/visuals/",
     "gitHubUrl": ""
@@ -22,5 +22,5 @@
   "capabilities": "capabilities.json",
   "dependencies": null,
   "stringResources": [],
-  "version": "2.1.0.0"
+  "version": "2.2.0.0"
 }

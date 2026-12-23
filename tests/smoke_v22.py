@@ -1,12 +1,12 @@
 import json,zipfile,glob,os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-f=glob.glob(str(Path(__file__).resolve().parents[1]/'dist'/'*.2.1.0.0.pbiviz'))[0]
+f=glob.glob(str(Path(__file__).resolve().parents[1]/'dist'/'*.2.2.0.0.pbiviz'))[0]
 with zipfile.ZipFile(f) as z:
  assert z.testzip() is None
  p=json.loads(z.read('package.json')); meta=json.loads(z.read(p['resources'][0]['file']))
  assert meta['visual']['guid']==p['visual']['guid']
- assert meta['visual']['version']=='2.1.0.0'
+ assert meta['visual']['version']=='2.2.0.0'
  js=meta['content']['js']; css=meta['content']['css']; guid=p['visual']['guid']
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
@@ -15,7 +15,7 @@ with sync_playwright() as pw:
  page.set_content('<html><head><style>html,body{margin:0;width:100%;height:100%;background:#fff}#target{width:100%;height:100%;}</style></head><body><div id="target"></div><script>window.powerbi={visuals:{plugins:{}}};</script></body></html>')
  page.add_style_tag(content=css);page.add_script_tag(content=js)
  page.evaluate('''(guid)=>{
-    const id=(p,c)=>({p,c,getKey(){return p+'|'+(c??'');},equals(o){return this.getKey()===o.getKey()},includes(o){return this.p===o.p&&(this.c==null||this.c===o.c)}});
+    const id=(p,c)=>({p,c,getKey(){return p+'|'+(c??'');},getSelector(){return {data:[...(p===null?[]:[{category:p}]),...(c===null?[]:[{series:c}])]};},equals(o){return this.getKey()===o.getKey()},includes(o){return this.p===o.p&&(this.c==null||this.c===o.c)}});
     let selected=[],cb;
     const selection={getSelectionIds:()=>selected,registerOnSelectCallback:x=>cb=x,clear:()=>{selected=[];cb?.(selected);return Promise.resolve([])},select:(a,m)=>{selected=m?[...selected,a]:[a];cb?.(selected);return Promise.resolve(selected)},showContextMenu:()=>Promise.resolve({})};
     window.tip=null;window.fail=[];
@@ -60,6 +60,10 @@ with sync_playwright() as pw:
  # Validate formatting descriptors against the packaged capability metadata.
  cards=page.evaluate('visual.getFormattingModel().cards')
  assert len(cards)==9
+ colors=next(c for c in cards if c['uid']=='cores')
+ slices=colors['groups'][0]['slices']
+ assert [sl['displayName'] for sl in slices]==['UK/USA/RIK','EU/COA','EU (-)/CRZ','GEN/RX','Desvio positivo','Desvio negativo']
+ assert all(sl['control']['properties']['descriptor']['selector']=={'data':[{'series':sl['displayName']}]} for sl in slices[:4])
  for card in cards:
   for sl in card['groups'][0]['slices']:
    assert sl['control']['type'] in ['Dropdown','NumUpDown','ColorPicker','ToggleSwitch','TextInput']
@@ -119,6 +123,33 @@ with sync_playwright() as pw:
  page.screenshot(path='/tmp/vpp-v21.png')
  page.evaluate('dv.metadata.objects.aparencia.layout="multiples";refresh(1104,460)')
  assert page.locator('.vpp-panel').count()==6
+ # Dynamic formatting: every series (including fifth/sixth) has a selector, without X identity.
+ def color_slices():
+  return page.evaluate("visual.getFormattingModel().cards.find(c=>c.uid==='cores').groups[0].slices.filter(s=>s.control.properties.descriptor.propertyName==='categoria')")
+ cs=color_slices()
+ assert [x['displayName'] for x in cs]==['Norte','Sul','Leste','Oeste','Central','Externo']
+ assert len(set(x['uid'] for x in cs))==6
+ assert all(x['control']['properties']['descriptor']['selector']=={'data':[{'series':x['displayName']}]} for x in cs)
+ # Simulate Power BI's persisted per-series formatting in DataViewValueColumnGroup.objects.
+ page.evaluate("const gs=dv.categorical.values.grouped();gs[4].objects={cores:{categoria:{solid:{color:'#445566'}}}};gs[5].objects={cores:{categoria:{solid:{color:'#ABCDEF'}}}};dv.metadata.objects.aparencia.layout='grouped';refresh(1104,460)")
+ cs=color_slices()
+ assert [x['control']['properties']['value']['value'] for x in cs[4:]]==['#445566','#ABCDEF']
+ assert page.locator('path.vpp-actual[fill="#445566"]').count()==2
+ assert page.locator('path.vpp-actual[fill="#ABCDEF"]').count()==2
+ # Reorder and filter series; a chosen color must remain associated with the identity, not its index.
+ page.evaluate("window.fullGroups=dv.categorical.values.grouped().slice();const gs=[fullGroups[5],fullGroups[0],fullGroups[4]];const vs=gs.flatMap(g=>g.values);vs.source={roles:{classificacao:true}};vs.grouped=()=>gs;dv.categorical.values=vs;refresh(1104,460)")
+ cs=color_slices()
+ assert [x['displayName'] for x in cs]==['Externo','Norte','Central']
+ assert cs[0]['control']['properties']['value']['value']=='#ABCDEF' and cs[2]['control']['properties']['value']['value']=='#445566'
+ assert cs[0]['uid']=='cores_categoria_null|Externo'
+ assert page.locator('path.vpp-actual[fill="#ABCDEF"]').count()==2
+ # Reset formatting scope for one category in the returned DataView, restoring default.
+ page.evaluate("const gs=dv.categorical.values.grouped();delete gs[0].objects;refresh(1104,460)")
+ assert color_slices()[0]['control']['properties']['value']['value']!='#ABCDEF'
+ assert color_slices()[2]['control']['properties']['value']['value']=='#445566'
+ reset=page.evaluate("visual.getFormattingModel().cards.find(c=>c.uid==='cores').revertToDefaultDescriptors")
+ assert any(x.get('selector')=={'data':[{'series':'Central'}]} for x in reset)
+ page.evaluate("const gs=fullGroups.slice();const vs=gs.flatMap(g=>g.values);vs.source={roles:{classificacao:true}};vs.grouped=()=>gs;dv.categorical.values=vs;refresh(1104,460)")
  # Non-original categories <=4, use custom first four colors.
  page.evaluate("""const gs=dv.categorical.values.grouped().slice(0,3);const vs=gs.flatMap(g=>g.values);vs.source={roles:{classificacao:true}};vs.grouped=()=>gs;dv.categorical.values=vs;dv.metadata.objects={barras:{arredondamento:0},cores:{uk:{solid:{color:'#123456'}}}};refresh(1104,460)""")
  assert page.locator('.vpp-point').count()==6
@@ -131,7 +162,16 @@ with sync_playwright() as pw:
  page.evaluate("""dv.categorical.categories=[{source:{roles:{classificacao:true},displayName:'Região'},values:['Leste','Oeste']}];refresh(1104,460)""")
  assert page.locator('.vpp-point').count()==2
  assert page.locator('.vpp-category-keys .vpp-key').count()==2
+ cs=color_slices()
+ assert [x['displayName'] for x in cs]==['Leste','Oeste']
+ assert cs[1]['control']['properties']['descriptor']['selector']=={'data':[{'category':'Oeste'}]}
+ page.evaluate("dv.categorical.categories[0].objects=[{}, {cores:{categoria:{solid:{color:'#102030'}}}}];refresh(1104,460)")
+ assert color_slices()[1]['control']['properties']['value']['value']=='#102030'
+ assert page.locator('rect.vpp-actual[fill="#102030"]').count()==1
+ # Blank DataView clears stale dynamic controls.
+ page.evaluate("visual.update({viewport:{width:640,height:320},dataViews:[],type:2})")
+ assert color_slices()==[]
  assert not page.evaluate('window.fail'),page.evaluate('window.fail')
  assert not err,err
- print('PASS: 2.1 dynamic colors, typography, title, measure legend, rounded bars, selection, and cross-highlight, v2 package, render, rich/native tooltip, selection, resize, scroll, 9 formatting cards, four modes, Top N, KPIs, toolbar, small multiples, classification only, null/zero handling, extra tooltip fields, manual limits, custom colors.')
+ print('PASS: 2.2 scoped dynamic color pickers, persistence, reordering, filtering, reset, category-only, legacy fallback, dynamic colors, typography, title, measure legend, rounded bars, selection, and cross-highlight, v2 package, render, rich/native tooltip, selection, resize, scroll, 9 formatting cards, four modes, Top N, KPIs, toolbar, small multiples, classification only, null/zero handling, extra tooltip fields, manual limits, custom colors.')
  browser.close()

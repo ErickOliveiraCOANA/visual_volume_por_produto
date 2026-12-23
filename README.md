@@ -1,4 +1,4 @@
-# Volume por Produto — Power BI | 2.1.0.0
+# Volume por Produto — Power BI | 2.2.0.0
 
 Visual personalizado, independente de UDFs DAX. Compilado com Power BI visuals SDK 7.2.2 (API 5.11.1). Mantém o GUID da versão 1 para permitir sua atualização.
 
@@ -11,13 +11,13 @@ Visual personalizado, independente de UDFs DAX. Compilado com Power BI visuals S
    - Produzido: [KG PREV. ORIG.]
    - Meta: [KG PREV. REV.]
    - Campos adicionais de tooltip: até dez campos agregados/medidas (opcionais).
-3. Sem Eixo X, cada categoria da Legenda ocupa uma posição horizontal. Com Eixo X, as categorias são agrupadas por produto. Qualquer nome de categoria é aceito. Até quatro categorias usam as quatro cores ajustáveis (preservando as cores originais para UK/USA/RIK, EU/COA, EU (-)/CRZ e GEN/RX); acima de quatro, o visual usa a paleta do tema Power BI. No modo de volume, a legenda inclui os nomes das medidas vinculadas: Meta com hachura #4D5A6C sobre #EEF2F6, Produzido com preenchimento #4D5A6C, além dos marcadores das categorias.
+3. Sem Eixo X, cada categoria da Legenda ocupa uma posição horizontal. Com Eixo X, as categorias são agrupadas por produto. Qualquer nome de categoria é aceito. Cada categoria recebida tem um seletor de cor identificado pelo seu nome, inclusive acima de quatro categorias. As cores escolhidas são persistidas pelo Power BI por identidade da série (ou da categoria quando só a Legenda estiver no eixo X). Sem personalização, mantém-se a paleta anterior: até quatro categorias usam as cores legadas; acima de quatro usa-se a paleta do tema Power BI. Cores antigas por posição são mantidas como fallback de compatibilidade, mas os controles fixos não são exibidos. No modo de volume, a legenda inclui os nomes das medidas vinculadas: Meta com hachura #4D5A6C sobre #EEF2F6, Produzido com preenchimento #4D5A6C, além dos marcadores das categorias.
 
 ## Formatar visual
 
 - **Gráfico:** Volume (prev. revisada atrás do realizado), Atingimento (%), Desvio (Kg), Desvio (%); layout agrupado ou pequenos múltiplos (escala Y comum); controles na tela; ligar/desligar legenda, eixo e rótulos.
 - **Colunas:** larguras independentes, espaçamento, opacidade, hachura, borda, referência tracejada da meta, densidade e arredondamento externo em pixels (0 = reto), aplicado também aos marcadores da legenda.
-- **Cores:** quatro classificações e cores de desvios positivas/negativas.
+- **Cores:** seletores dinâmicos por categoria da legenda, com persistência individual, e cores independentes para desvios positivos/negativos. Os modos de desvio usam as cores do sinal, mantendo a identificação da categoria na legenda. O botão de restauração de padrões inclui os seletores das categorias recebidas e os valores legados.
 - **Rótulos:** valor principal, percentagem de atingimento, desvios Kg/%; posição, família/tamanho de fonte, negrito, itálico, sublinhado, cor, unidades e casas decimais. Use zoom ou densidade maior para exibir rótulos quando não há espaço suficiente.
 - **Eixos:** eixo X horizontal/45°/90°, quebra, fonte; escala Y automática ou manual incluindo zero, unidade, grade, fonte, títulos X/Y editáveis, com formatação independente de fonte, negrito, itálico, sublinhado e cor. Limites manuais podem recortar valores (aviso no visual).
 - **Legenda:** posição (superior, inferior, esquerda, direita), fonte, negrito, itálico, sublinhado e cor.

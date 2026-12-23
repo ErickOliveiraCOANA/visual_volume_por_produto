@@ -337,6 +337,16 @@
               }
             }
           }
+        },
+        "categoria": {
+          "displayName": "Cor da categoria",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
         }
       }
     },
