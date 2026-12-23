@@ -1,6 +1,6 @@
 import powerbi from "powerbi-visuals-api";
 import "../style/visual.less";
-
+import { GROUPS, Spec } from "./settings";
 import IVisual = powerbi.extensibility.visual.IVisual;
 import IVisualHost = powerbi.extensibility.visual.IVisualHost;
 import VisualConstructorOptions = powerbi.extensibility.visual.VisualConstructorOptions;
@@ -8,202 +8,287 @@ import VisualUpdateOptions = powerbi.extensibility.visual.VisualUpdateOptions;
 import ISelectionManager = powerbi.extensibility.ISelectionManager;
 import ISelectionId = powerbi.visuals.ISelectionId;
 import FormattingModel = powerbi.visuals.FormattingModel;
-
-const NS = "http://www.w3.org/2000/svg";
-const COLORS = [
-    {name:"UK/USA/RIK", solid:"#CF3D51", pale:"#F2B8C1", edge:"#E38997"},
-    {name:"EU/COA", solid:"#16864E", pale:"#BEEBC9", edge:"#84D39B"},
-    {name:"EU (-)/CRZ", solid:"#1475D3", pale:"#BBDDFB", edge:"#85BDF0"},
-    {name:"GEN/RX", solid:"#801B91", pale:"#E2BBE9", edge:"#C78BD4"},
-];
-type Settings = {legenda:boolean;eixoY:boolean;rotulos:boolean;ordenar:boolean};
-let instanceCounter=0;
-const DEFAULTS:Settings = {legenda:true,eixoY:true,rotulos:false,ordenar:true};
-type Point = {actual:number|null; forecast:number|null; id:ISelectionId; category:number; product:string; productId:ISelectionId};
-type Product = {name:string; id:ISelectionId; points:(Point|undefined)[]; total:number; index:number};
-const nfmt = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2});
-const afmt = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1});
-function numeric(v:unknown):number|null {return typeof v==="number" && Number.isFinite(v)?v:null;}
-function full(v:number|null):string {return v===null?"Sem valor":nfmt.format(v)+" Kg";}
-function axis(v:number,max:number):string {
-    if(max>=1e6)return afmt.format(v/1e6)+" mi";
-    if(max>=1e3)return afmt.format(v/1e3)+" mil";
-    return nfmt.format(v);
+const NS="http://www.w3.org/2000/svg";
+const NAMES=["UK/USA/RIK","EU/COA","EU (-)/CRZ","GEN/RX"];
+const COLORKEYS=["uk","eu","crz","gen"];
+type Val=number|null;
+type Pair={actual:Val;forecast:Val};
+type Point=Pair&{id:ISelectionId;productId:ISelectionId;product:string;category:number;highlight:Pair|null;extra:{displayName:string;value:string}[]};
+type Product={name:string;id:ISelectionId;points:(Point|undefined)[];index:number};
+type Config=Record<string,Record<string,string|number|boolean>>;
+let counter=0;
+function num(v:unknown):Val{return typeof v==="number"&&Number.isFinite(v)?v:null;}
+function clamp(n:number,a:number,b:number):number{return Math.max(a,Math.min(b,n));}
+function sum(values:Val[]):Val{const v=values.filter(x=>x!==null);return v.length?v.reduce((a,b)=>a+b,0):null;}
+function total(points:(Point|undefined)[]):Pair{return {actual:sum(points.map(p=>p?.actual??null)),forecast:sum(points.map(p=>p?.forecast??null))};}
+function metric(p:Pair,k:string):Val{
+ if(k==="previsao")return p.forecast;
+ if(k==="volume"||k==="realizado")return p.actual;
+ if(p.actual===null||p.forecast===null)return null;
+ if(k==="desvioKg")return p.actual-p.forecast;
+ if(p.forecast===0)return null;
+ return k==="atingimento"?100*p.actual/p.forecast:100*(p.actual-p.forecast)/p.forecast;
 }
-function node<K extends keyof SVGElementTagNameMap>(parent:SVGElement,tag:K, attrs:Record<string,string|number>={},text?:string):SVGElementTagNameMap[K] {
-    const el=document.createElementNS(NS,tag);
-    for(const [key,val] of Object.entries(attrs)) el.setAttribute(key,String(val));
-    if(text!==undefined) el.textContent=text;
-    parent.appendChild(el);return el;
+function percent(k:string):boolean{return k==="atingimento"||k==="desvioPct";}
+function fmt(v:Val,k="realizado",unit="kg",dec=1,withUnit=true):string{
+ if(v===null||!Number.isFinite(v))return "—";
+ const u=percent(k)?"pct":unit==="auto"?(Math.abs(v)>=1e6?"mi":Math.abs(v)>=1e3?"mil":"kg"):unit;
+ const q=u==="mi"?1e6:u==="mil"?1e3:1;
+ const value=new Intl.NumberFormat("pt-BR",{maximumFractionDigits:dec}).format(v/q);
+ return (k.startsWith("desvio")&&v>0?"+":"")+value+(u==="pct"?"%":withUnit?u==="mi"?" mi Kg":u==="mil"?" mil Kg":" Kg":u==="mi"?" mi":u==="mil"?" mil":"");
 }
-function niceStep(range:number,ticks:number):number {
-    const raw=Math.max(range,1)/Math.max(ticks,1),base=Math.pow(10,Math.floor(Math.log10(raw)));
-    return ([1,2,2.5,5,10].find(k=>k*base>=raw)||10)*base;
+function svg<K extends keyof SVGElementTagNameMap>(p:SVGElement,t:K,a:Record<string,string|number>={},s?:string):SVGElementTagNameMap[K]{
+ const e=document.createElementNS(NS,t);for(const [k,v] of Object.entries(a))e.setAttribute(k,String(v));if(s!==undefined)e.textContent=s;p.appendChild(e);return e;
 }
-
+function html<K extends keyof HTMLElementTagNameMap>(p:HTMLElement,t:K,cls="",s?:string):HTMLElementTagNameMap[K]{const e=document.createElement(t);e.className=cls;if(s!==undefined)e.textContent=s;p.appendChild(e);return e;}
+function niceStep(r:number,t:number){const q=Math.max(r,1e-10)/Math.max(t,1),b=10**Math.floor(Math.log10(q));return ([1,2,2.5,5,10].find(k=>k*b>=q)||10)*b;}
+function defaults():Config{return Object.fromEntries(GROUPS.map(g=>[g.name,Object.fromEntries(g.items.map(i=>[i.key,i.default]))]));}
+function setting(i:Spec,v:unknown):string|number|boolean {
+ if(i.kind==="color"){const c=(v as {solid?:{color?:string}})?.solid?.color;return typeof c==="string"?c:i.default;}
+ if(i.kind==="number")return typeof v==="number"&&Number.isFinite(v)?clamp(v,i.min??-Infinity,i.max??Infinity):i.default;
+ if(i.kind==="enum")return i.items?.some(a=>a.value===v)?String(v):i.default;
+ return typeof v==="boolean"?v:i.default;
+}
 export class Visual implements IVisual {
-    private host:IVisualHost;
-    private selection:ISelectionManager;
-    private root:HTMLDivElement;
-    private settings:Settings={...DEFAULTS};
-    private active:{el:SVGGElement;point:Point}[]=[];
-    private labels:{el:SVGTextElement;id:ISelectionId}[]=[];
-    private prefix:string;
-    constructor(options:VisualConstructorOptions){
-        this.host=options.host;this.selection=this.host.createSelectionManager();
-        this.prefix="vpp"+String(this.host.instanceId||++instanceCounter).replace(/[^a-zA-Z0-9]/g,"");
-        this.root=document.createElement("div");this.root.className="vpp-root";options.element.appendChild(this.root);
-        this.root.addEventListener("click",()=>{if(this.host.hostCapabilities?.allowInteractions!==false)this.selection.clear().then(()=>this.applySelection());});
-        this.selection.registerOnSelectCallback(()=>this.applySelection());
+ private host:IVisualHost;private selection:ISelectionManager;private root:HTMLDivElement;
+ private config:Config=defaults();private prefix:string;private current?:VisualUpdateOptions;
+ private points:{el:SVGGElement;point:Point}[]=[];private labels:{el:SVGTextElement;id:ISelectionId}[]=[];
+ private fg="#172B4D";private sub="#52647B";private bg="#FFFFFF";private high=false;private mode="volume";private pattern=0;private tip?:HTMLDivElement;private only=false;
+ private override:Record<string,string|number>={};private incoming=false;
+ constructor(o:VisualConstructorOptions){
+  this.host=o.host;this.selection=this.host.createSelectionManager();this.prefix="vpp"+(++counter);
+  this.root=html(o.element,"div","vpp-root");this.root.addEventListener("click",()=>{if(this.allowed())this.selection.clear().then(()=>this.applySelection());});
+  this.selection.registerOnSelectCallback(()=>this.applySelection());
+ }
+ private b(g:string,k:string){return Boolean(this.config[g][k]);}
+ private n(g:string,k:string){return Number(this.config[g][k]);}
+ private s(g:string,k:string){return String(this.config[g][k]);}
+ private allowed(){return this.b("interacao","selecao")&&this.host.hostCapabilities?.allowInteractions!==false;}
+ private color(c:number){return this.high?this.fg:this.s("cores",COLORKEYS[c]);}
+ private sign(v:Val){return this.high?this.fg:this.s("cores",v!==null&&v<0?"negativo":"positivo");}
+ private applySelection(){
+  const ids=this.allowed()?this.selection.getSelectionIds() as ISelectionId[]:[];
+  for(const {el,point} of this.points){const chosen=!ids.length||ids.some(id=>id.equals(point.id)||id.equals(point.productId)||id.includes(point.id));el.setAttribute("opacity",String(chosen?1:this.n("interacao","dim")/100));el.setAttribute("aria-pressed",String(!!ids.length&&chosen));}
+  for(const {el,id} of this.labels)el.setAttribute("opacity",!ids.length||ids.some(x=>x.equals(id)||id.includes(x))?"1":"0.55");
+ }
+ private select(id:ISelectionId,e:MouseEvent|KeyboardEvent){e.stopPropagation();if(this.allowed())this.selection.select(id,e.ctrlKey||e.metaKey).then(()=>this.applySelection());}
+ private empty(s:string){html(this.root,"div","vpp-empty",s);}
+ public update(o:VisualUpdateOptions){
+  this.current=o;this.host.eventService.renderingStarted(o);
+  try{this.draw(o);this.host.eventService.renderingFinished(o);}catch(e){this.root.replaceChildren();this.empty("Não foi possível desenhar o gráfico. Confira os campos e as medidas.");this.host.eventService.renderingFailed(o,String(e));}
+ }
+ private read(o:VisualUpdateOptions){
+  this.config=defaults();const props=o.dataViews?.[0]?.metadata?.objects;
+  for(const g of GROUPS)for(const i of g.items)this.config[g.name][i.key]=setting(i,props?.[g.name]?.[i.key]);
+  for(const [k,v] of Object.entries(this.override)){const [g,p]=k.split(".");this.config[g][p]=v;}
+  this.mode=this.s("aparencia","modo");
+ }
+ private control(g:string,k:string,v:string|number){
+  if(this.host.persistProperties){this.host.persistProperties({merge:[{objectName:g,selector:null,properties:{[k]:v}}]});}
+  // Local feedback; persisted values are read from metadata on subsequent host updates.
+  this.override[g+"."+k]=v;
+  if(this.current){this.draw(this.current);delete this.override[g+"."+k];}
+ }
+ private data(o:VisualUpdateOptions):{products:Product[];only:boolean;unknown:number;valid:boolean}{
+  const cat=o.dataViews?.[0]?.categorical?.categories?.[0],vals=o.dataViews?.[0]?.categorical?.values;
+  if(!cat||!vals||!cat.values.length)return {products:[],only:false,unknown:0,valid:false};
+  const only=!!cat.source.roles?.classificacao&&!cat.source.roles?.variedade;
+  const products:Product[]=cat.values.map((v,i)=>({name:v==null?"(Em branco)":String(v),id:this.host.createSelectionIdBuilder().withCategory(cat,i).createSelectionId(),points:[],index:i}));
+  let unknown=0,actual=false,forecast=false;this.incoming=false;
+  if(!only&&!vals.source)return {products:[],only,unknown,valid:false};
+  const groups=only?[{name:"",values:Array.from(vals)}]:vals.grouped();
+  for(const gr of groups){
+   const ac=gr.values.find(v=>v.source.roles?.realizado),fc=gr.values.find(v=>v.source.roles?.previsao);
+   actual=actual||!!ac;forecast=forecast||!!fc;
+   this.incoming=this.incoming||!!ac?.highlights||!!fc?.highlights;
+   const gi=NAMES.indexOf(String(gr.name??"").trim().toUpperCase());
+   if(!only&&gi<0){unknown++;continue;}
+   for(const p of products){
+    const i=p.index,c=only?NAMES.indexOf(p.name.trim().toUpperCase()):gi;
+    if(c<0){unknown++;continue;}
+    const a=num(ac?.values[i]),f=num(fc?.values[i]);if(a===null&&f===null)continue;
+    const builder=this.host.createSelectionIdBuilder().withCategory(cat,i);
+    const id=only?p.id:builder.withSeries(vals,gr).createSelectionId();
+    p.points[c]={actual:a,forecast:f,category:c,product:p.name,productId:p.id,id,
+      highlight:ac?.highlights||fc?.highlights?{actual:num(ac?.highlights?.[i]),forecast:num(fc?.highlights?.[i])}:null,
+      extra:gr.values.filter(v=>v.source.roles?.tooltip).map(v=>({displayName:v.source.displayName||"Detalhe",value:v.values[i]==null?"—":typeof v.values[i]==="number"?new Intl.NumberFormat("pt-BR",{maximumFractionDigits:3}).format(Number(v.values[i])):String(v.values[i])}))};
+   }
+  }
+  return {products:products.filter(p=>p.points.some(Boolean)),only,unknown,valid:actual&&forecast};
+ }
+ private sort(products:Product[],only:boolean){
+  const d=products.slice(),criterion=this.s("analise","criterio"),asc=this.b("analise","ascendente")?1:-1;
+  if(this.b("aparencia","ordenar")){
+   if(criterion==="auto"&&only)d.sort((a,b)=>NAMES.indexOf(a.name.trim().toUpperCase())-NAMES.indexOf(b.name.trim().toUpperCase()));
+   else if(criterion==="nome")d.sort((a,b)=>asc*a.name.localeCompare(b.name,"pt-BR"));
+   else if(criterion!=="original")d.sort((a,b)=>{const x=metric(total(a.points),criterion==="auto"?"realizado":criterion),y=metric(total(b.points),criterion==="auto"?"realizado":criterion);return x===null?y===null?a.index-b.index:1:y===null?-1:asc*(x-y)||a.index-b.index;});
+  }
+  const limit=Math.floor(this.n("analise","topN"));return limit>0?d.slice(0,limit):d;
+ }
+ private kpis(all:Product[]){
+  if(!this.b("kpis","mostrar"))return;
+  const p=total(all.flatMap(x=>x.points)),k=html(this.root,"div","vpp-kpis");k.title="Consolidado de todos os dados recebidos; Top N não altera os totais.";
+  const fields=[["realizado","Realizado","realizado"],["previsao","Prev. Rev.","previsao"],["atingimento","Atingimento","atingimento"],["desvio","Desvio","desvioKg"],["desvioPct","Desvio %","desvioPct"]];
+  for(const [key,label,kind] of fields)if(this.b("kpis",key)){
+   const box=html(k,"div","vpp-kpi");html(box,"div","vpp-kpi-label",label);
+   const v=metric(p,kind),txt=html(box,"div","vpp-kpi-value",fmt(v,kind,"auto",1));if(kind.startsWith("desvio"))txt.style.color=this.sign(v);
+   if(kind==="atingimento"&&this.b("kpis","progresso")&&v!==null){const track=html(box,"div","vpp-track");const fill=html(track,"div","vpp-fill");fill.style.width=clamp(v,0,100)+"%";fill.style.background=this.sign(v-100);}
+  }
+ }
+ private toolbar(){
+  if(!this.b("aparencia","controles"))return;
+  const t=html(this.root,"div","vpp-toolbar");t.addEventListener("click",e=>e.stopPropagation());
+  const label=html(t,"label","","Modo ");const select=html(label,"select");select.setAttribute("aria-label","Modo de análise");
+  for(const i of GROUPS[0].items[0].items||[]){const o=html(select,"option","",i.displayName);o.value=i.value;o.selected=i.value===this.mode;}
+  select.addEventListener("change",()=>this.control("aparencia","modo",select.value));
+  const z=html(t,"label","","Zoom ");const range=html(z,"input");range.type="range";range.min="50";range.max="300";range.step="10";range.value=this.s("analise","zoom");range.setAttribute("aria-label","Zoom horizontal");const value=html(z,"span","",range.value+"%");
+  range.addEventListener("input",()=>value.textContent=range.value+"%");range.addEventListener("change",()=>this.control("analise","zoom",Number(range.value)));
+ }
+ private legend(p:HTMLElement){
+  if(!this.b("aparencia","legenda"))return;
+  const l=html(p,"div","vpp-legend");l.style.fontSize=this.n("legenda","fonte")+"px";l.style.fontFamily=(this.s("legenda","familia")+", Arial, sans-serif");
+  for(let c=0;c<4;c++){const item=html(l,"span","vpp-key");const sw=html(item,"i","vpp-swatch");sw.style.background=this.color(c);html(item,"span","",NAMES[c]);}
+  const desc=this.mode==="volume"?"Sólido: realizado · Fundo: Prev. Rev.":this.mode==="atingimento"?"Linha: 100% da previsão":"Acima/abaixo de zero: desvio positivo/negativo";
+  html(l,"span","vpp-explainer",desc);
+ }
+ private draw(o:VisualUpdateOptions){
+  const old=this.root.querySelector(".vpp-scroll"),oldX=old?.scrollLeft||0,oldY=old?.scrollTop||0;
+  this.hideTip();this.root.replaceChildren();this.points=[];this.labels=[];this.pattern=0;this.read(o);
+  this.high=!!this.host.colorPalette.isHighContrast;this.fg=this.high?this.host.colorPalette.foreground.value:"#172B4D";this.sub=this.high?this.fg:"#52647B";this.bg=this.high?this.host.colorPalette.background.value:"#fff";
+  const W=Math.max(0,Math.floor(o.viewport.width)),H=Math.max(0,Math.floor(o.viewport.height));this.root.style.width=W+"px";this.root.style.height=H+"px";this.root.style.color=this.fg;this.root.style.background=this.high?this.bg:"transparent";
+  const {products,only,unknown,valid}=this.data(o);this.only=only;
+  if(!valid){this.empty("Adicione Classificação, Realizado (Kg) e Prev. Rev. (Kg). Variedade é opcional.");return;}
+  if(!products.length){this.empty("Sem dados para as quatro classificações previstas.");return;}
+  const data=this.sort(products,only);this.kpis(products);this.toolbar();
+  const pos=this.s("legenda","posicao"),side=pos==="left"||pos==="right";
+  if(pos==="top")this.legend(this.root);
+  if(unknown||data.length!==products.length){const notes=html(this.root,"div","vpp-note",(unknown?"Classificações não reconhecidas omitidas. ":"")+(data.length!==products.length?"Top "+data.length+" de "+products.length+" itens.":""));notes.style.color=this.sub;}
+  const frame=html(this.root,"div","vpp-frame");if(side)frame.classList.add("vpp-side",pos==="right"?"vpp-right":"vpp-left");
+  if(side)this.legend(frame);
+  const scroll=html(frame,"div","vpp-scroll");
+  if(pos==="bottom")this.legend(this.root);
+  const width=Math.max(140,scroll.clientWidth||W),height=Math.max(150,scroll.clientHeight||H);
+  const scale=this.scale(data);
+  if(scale.note)html(this.root,"div","vpp-note",scale.note);
+  if(!only&&this.s("aparencia","layout")==="multiples"){
+   const grid=html(scroll,"div","vpp-multiples");const cols=width>=550?2:1;grid.style.gridTemplateColumns="repeat("+cols+", minmax(0,1fr))";
+   for(let c=0;c<4;c++){const panel=html(grid,"div","vpp-panel");const title=html(panel,"div","vpp-panel-title",NAMES[c]);title.style.color=this.color(c);const pane=html(panel,"div","vpp-pane");this.chart(pane,data,false,c,Math.max(140,Math.floor((width-8*(cols-1))/cols)),Math.max(180,Math.floor(height/Math.ceil(4/cols))-27),scale);}
+  }else this.chart(scroll,data,only,null,width,height,scale);
+  scroll.scrollLeft=oldX;scroll.scrollTop=oldY;this.applySelection();
+ }
+ private scale(data:Product[]){
+  const values:number[]=[0];if(this.mode==="atingimento")values.push(100);
+  for(const p of data)for(const point of p.points)if(point){
+   const v=metric(point,this.mode);if(v!==null)values.push(v);if(this.mode==="volume"&&point.forecast!==null)values.push(point.forecast);
+  }
+  const lo=Math.min(...values),hi=Math.max(...values),step=niceStep((hi-lo)||1,5);
+  let min=Math.floor(lo/step)*step,max=Math.ceil(hi/step)*step;if(max<=min)max=min+step;
+  let note="";
+  if(!this.b("eixos","automatico")){
+   const l=this.n("eixos","minimo"),h=this.n("eixos","maximo");
+   if(l<h&&l<=0&&h>=0){min=l;max=h;if(lo<min||hi>max)note="Escala manual: valores fora dos limites são recortados.";}
+   else note="Escala manual inválida (inclua zero). Escala automática aplicada.";
+  }
+  return {min,max,note};
+ }
+ private chart(parent:HTMLElement,data:Product[],only:boolean,category:number|null,width:number,height:number,scale:{min:number;max:number}){
+  const showY=this.b("aparencia","eixoY"),showX=this.b("eixos","eixoX"),rotation=Number(this.s("eixos","rotacao")),xf=this.n("eixos","fonteX"),yf=this.n("eixos","fonteY");
+  const left=showY?Math.max(55,yf*4.9)+(this.b("eixos","tituloY")?15:0):9,right=14;
+  const extra=(this.b("rotulagem","atingimento")?1:0)+(this.b("rotulagem","deltaKg")?1:0)+(this.b("rotulagem","deltaPct")?1:0);
+  const top=(this.b("aparencia","rotulos")&&this.s("rotulagem","posicao")==="outside"?this.n("rotulagem","fonte")*1.5:8)+extra*(this.n("rotulagem","fonte")+2);
+  const bottomExtra=scale.min<0?(extra+(this.b("aparencia","rotulos")?1:0))*(this.n("rotulagem","fonte")+2):0;
+  const bottom=bottomExtra+(showX?rotation===-90?100:rotation===-45?77:this.b("eixos","quebra")?xf*3.2:xf*2.2:8);
+  const slots=only||category!==null?1:4,spacing=this.n("barras","espaco")/100,
+   groupMin=this.n("barras","densidade")*slots/(1-spacing)*this.n("analise","zoom")/100;
+  const w=Math.max(width,Math.ceil(left+right+data.length*groupMin),Math.ceil(left+right+(width-left-right)*this.n("analise","zoom")/100)),h=Math.max(height,top+bottom+70);
+  const plotW=w-left-right,plotH=h-top-bottom,groupW=plotW/data.length,slot=groupW*(1-spacing)/slots;
+  const y=(v:number)=>top+plotH*(scale.max-clamp(v,scale.min,scale.max))/(scale.max-scale.min),zero=y(0);
+  const s=document.createElementNS(NS,"svg");s.setAttribute("width",String(w));s.setAttribute("height",String(h));s.setAttribute("viewBox","0 0 "+w+" "+h);s.setAttribute("class","vpp-svg");s.setAttribute("role","img");s.setAttribute("aria-label","Volume por "+(only?"classificação":"produto")+" — "+this.mode);parent.appendChild(s);
+  const defs=svg(s,"defs"),pid=this.prefix+"-"+(++this.pattern);
+  for(let c=0;c<4;c++){const pat=svg(defs,"pattern",{id:pid+"h"+c,width:5,height:5,patternUnits:"userSpaceOnUse",patternTransform:"rotate(45)"});svg(pat,"rect",{width:5,height:5,fill:this.color(c),"fill-opacity":this.n("barras","opacidade")/100});svg(pat,"line",{x1:0,y1:0,x2:0,y2:5,stroke:this.color(c),"stroke-width":1,"stroke-opacity":.7});}
+  const grid=this.high?this.fg:"#E2E8F0",step=niceStep(scale.max-scale.min,Math.min(6,Math.max(2,Math.floor(plotH/36))));
+  let tick=Math.ceil(scale.min/step)*step;
+  for(let j=0;j<30&&tick<=scale.max+step*1e-6;j++,tick+=step){
+   const yy=y(tick),v=Math.abs(tick)<step*1e-8?0:tick;
+   if(this.b("eixos","grade"))svg(s,"line",{x1:left,x2:w-right,y1:yy,y2:yy,stroke:grid,"stroke-width":1});
+   if(showY)svg(s,"text",{x:left-7,y:yy+3,"text-anchor":"end","font-size":yf,"font-family":(this.s("eixos","familiaY")+", Arial, sans-serif"),fill:this.sub},fmt(v,percent(this.mode)?this.mode:"realizado",this.s("eixos","unidadeY")==="auto"?(Math.max(Math.abs(scale.min),Math.abs(scale.max))>=1e6?"mi":Math.max(Math.abs(scale.min),Math.abs(scale.max))>=1e3?"mil":"kg"):this.s("eixos","unidadeY"),this.n("eixos","decimaisY"),false));
+  }
+  svg(s,"line",{x1:left,x2:w-right,y1:zero,y2:zero,stroke:this.sub,"stroke-width":1});
+  if(showY&&this.b("eixos","tituloY"))svg(s,"text",{x:12,y:top+plotH/2,transform:"rotate(-90 12 "+(top+plotH/2)+")","text-anchor":"middle","font-size":yf,"font-family":(this.s("eixos","familiaY")+", Arial, sans-serif"),fill:this.sub},this.mode==="volume"?"Volume (Kg)":this.mode==="atingimento"?"Atingimento (%)":this.mode==="desvioKg"?"Desvio (Kg)":"Desvio (%)");
+  if(this.mode==="atingimento"&&scale.max>=100&&scale.min<=100)svg(s,"line",{x1:left,x2:w-right,y1:y(100),y2:y(100),stroke:this.sub,"stroke-dasharray":"5 3","stroke-width":1.4});
+  data.forEach((p,i)=>{
+   const center=left+groupW*(i+.5);
+   const categories=only?p.points.filter((x):x is Point=>!!x).map(x=>x.category):category===null?[0,1,2,3]:[category];
+   categories.forEach((c,j)=>{
+    const point=p.points[c];if(!point)return;
+    const x=center+(j-(slots-1)/2)*slot,fw=slot*this.n("barras","larguraPrev")/100,aw=slot*this.n("barras","larguraReal")/100,col=this.color(c),v=metric(point,this.mode);
+    const g=svg(s,"g",{class:"vpp-point",role:"button",tabindex:this.allowed()?0:-1,"aria-label":p.name+" "+NAMES[c]+" "+fmt(point.actual)+" / "+fmt(point.forecast)});
+    const dim=this.incoming&&this.b("interacao","highlight");
+    const rect=(n:Val,bw:number,fill:string,opacity:number,stroke="none",sw=0,cls="")=>{
+     if(n===null)return;const yy=y(n);svg(g,"rect",{class:cls,x:x-bw/2,y:Math.min(zero,yy),width:bw,height:Math.max(n===0?0:1,Math.abs(zero-yy)),fill,"fill-opacity":opacity,stroke,"stroke-width":sw});
+    };
+    if(this.mode==="volume"){
+     rect(point.forecast,fw,this.b("barras","hachura")?"url(#"+pid+"h"+c+")":col,this.b("barras","hachura")?1:this.n("barras","opacidade")/100,this.b("barras","borda")?col:"none",.8,"vpp-forecast");
+     rect(point.actual,aw,col,dim?.25:1,"none",0,"vpp-actual");
+     if(dim){rect(point.highlight?.forecast??null,fw,col,.55,col,.8);rect(point.highlight?.actual??null,aw,col,1);}
+     if(this.b("barras","linhaMeta")&&point.forecast!==null)svg(g,"line",{x1:x-fw/2,x2:x+fw/2,y1:y(point.forecast),y2:y(point.forecast),stroke:col,"stroke-width":1.5,"stroke-dasharray":"3 2"});
+    }else{
+     const fill=this.mode==="atingimento"?col:this.sign(v);
+     rect(v,aw,fill,dim?.25:1,col,this.mode==="atingimento"?0:1,"vpp-actual");
+     if(dim&&point.highlight)rect(metric(point.highlight,this.mode),aw,fill,1);
+     if(this.mode.startsWith("desvio"))svg(g,"line",{x1:x-aw/2,x2:x+aw/2,y1:zero,y2:zero,stroke:col,"stroke-width":2});
+     if(v===null)svg(g,"text",{x,y:zero-3,fill:this.sub,"font-size":10,"text-anchor":"middle"},"—");
     }
-    private applySelection():void{
-        const ids=this.selection.getSelectionIds() as ISelectionId[];
-        for(const {el,point} of this.active){
-            const selected=ids.length===0||ids.some(id=>id.equals(point.id)||id.equals(point.productId)||id.includes(point.id));
-            el.setAttribute("opacity",selected?"1":"0.24");
-            el.setAttribute("aria-pressed",ids.length>0&&selected?"true":"false");
-        }
-        for(const {el,id} of this.labels){
-            const selected=ids.length===0||ids.some(s=>s.equals(id)||id.includes(s));
-            el.setAttribute("opacity",selected?"1":"0.55");
-        }
-    }
-    private select(id:ISelectionId,event:MouseEvent|KeyboardEvent):void{
-        event.stopPropagation();if(this.host.hostCapabilities?.allowInteractions!==false)this.selection.select(id,event.ctrlKey||event.metaKey).then(()=>this.applySelection());
-    }
-    private empty(message:string,color:string):void{
-        const empty=document.createElement("div");empty.className="vpp-empty";empty.style.color=color;empty.textContent=message;this.root.appendChild(empty);
-    }
-    public update(options:VisualUpdateOptions):void{
-        this.host.eventService.renderingStarted(options);
-        try {this.draw(options);this.host.eventService.renderingFinished(options);}
-        catch(error){this.root.replaceChildren();this.empty("Não foi possível desenhar o gráfico. Confira os campos e as medidas.","#52647B");this.host.eventService.renderingFailed(options,String(error));}
-    }
-    private draw(options:VisualUpdateOptions):void {
-        const oldScroll=this.root.querySelector(".vpp-scroll")?.scrollLeft||0;
-        this.root.replaceChildren();this.active=[];this.labels=[];
-        const view=options.dataViews?.[0], cat=view?.categorical?.categories?.[0], vals=view?.categorical?.values;
-        const props=view?.metadata?.objects?.aparencia;
-        this.settings={...DEFAULTS};
-        for(const k of Object.keys(DEFAULTS) as (keyof Settings)[]) if(typeof props?.[k]==="boolean")this.settings[k]=props[k] as boolean;
-        const high=this.host.colorPalette.isHighContrast;
-        const fg=high?this.host.colorPalette.foreground.value:"#172B4D";
-        const sub=high?fg:"#52647B",grid=high?fg:"#E7EBF0",base=high?fg:"#BFC9D6";
-        const palette=COLORS.map(c=>high?{...c,solid:fg,pale:this.host.colorPalette.background.value,edge:fg}:c);
-        const W=Math.max(0,Math.floor(options.viewport.width)),H=Math.max(0,Math.floor(options.viewport.height));
-        this.root.style.width=W+"px";this.root.style.height=H+"px";this.root.style.color=fg;
-        if(!cat||!vals||!vals.source||!vals.length||!cat.values.length){
-            this.empty("Adicione Variedade, Classificação, Realizado (Kg) e Prev. Rev. (Kg).",sub);return;
-        }
-        const groups=vals.grouped();
-        const products:Product[]=cat.values.map((v,i)=>({
-            name:v===null||v===undefined?"(Em branco)":String(v),
-            id:this.host.createSelectionIdBuilder().withCategory(cat,i).createSelectionId(),
-            points:[undefined,undefined,undefined,undefined],total:0,index:i
-        }));
-        let unknown=0,hasActual=false,hasForecast=false;
-        for(const group of groups){
-            const ix=COLORS.findIndex(c=>c.name===String(group.name??"").trim().toUpperCase());
-            if(ix<0){unknown++;continue;}
-            const ac=group.values.find(v=>v.source.roles?.realizado);
-            const fc=group.values.find(v=>v.source.roles?.previsao);
-            hasActual=hasActual||!!ac;hasForecast=hasForecast||!!fc;
-            for(const p of products){
-                const actual=numeric(ac?.values[p.index]),forecast=numeric(fc?.values[p.index]);
-                if(actual===null&&forecast===null)continue;
-                const id=this.host.createSelectionIdBuilder().withCategory(cat,p.index).withSeries(vals,group).createSelectionId();
-                p.points[ix]={actual,forecast,id,category:ix,product:p.name,productId:p.id};
-                p.total+=actual??0;
-            }
-        }
-        if(!hasActual||!hasForecast){this.empty("Adicione as medidas de Realizado e Prev. Rev. e confira os nomes das classificações.",sub);return;}
-        const data=products.filter(p=>p.points.some(x=>!!x));
-        if(!data.length){this.empty("Sem volumes para as quatro classificações no filtro atual.",sub);return;}
-        if(this.settings.ordenar)data.sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,"pt-BR"));
-        let min=0,max=0;
-        for(const p of data)for(const q of p.points)if(q){min=Math.min(min,q.actual??0,q.forecast??0);max=Math.max(max,q.actual??0,q.forecast??0);}
-        if(this.settings.legenda){
-            const legend=document.createElement("div");legend.className="vpp-legend";legend.style.color=sub;
-            const item=(name:string,fill:string,outline?:string)=>{const e=document.createElement("span");e.className="vpp-legend-item";const sw=document.createElement("span");sw.className="vpp-swatch";sw.style.background=fill;if(outline)sw.style.border="1px solid "+outline;e.append(sw,document.createTextNode(name));legend.appendChild(e);};
-            for(const c of palette)item(c.name,c.solid);
-            item("Prev. Rev.","repeating-linear-gradient(135deg, transparent 0px, transparent 3px, "+sub+" 3px, "+sub+" 4px)",sub);
-            item("Realizado",sub);
-            this.root.appendChild(legend);
-        }
-        const scroll=document.createElement("div");scroll.className="vpp-scroll";this.root.appendChild(scroll);
-        if(unknown||view?.metadata?.segment){
-            const note=document.createElement("div");note.className="vpp-note";note.style.color=sub;
-            note.textContent=[unknown?"Classificações fora do padrão não exibidas.":"",view?.metadata?.segment?"Dados limitados pelo Power BI.":""].filter(Boolean).join(" ");this.root.appendChild(note);
-        }
-        const available=Math.max(60,H-(this.root.querySelector(".vpp-legend")?.getBoundingClientRect().height??0));
-        const drawH=Math.max(78,scroll.clientHeight||available);
-        const left=this.settings.eixoY?68:12,right=18,top=this.settings.rotulos?45:12,bottom=42;
-        const drawW=Math.max(W,left+right+data.length*76);
-        const plotH=Math.max(20,drawH-top-bottom),plotW=Math.max(1,drawW-left-right);
-        const step=niceStep(max-min,Math.max(2,Math.min(7,Math.floor(plotH/32))));
-        const lo=Math.floor(min/step)*step,hi=Math.max(step,Math.ceil(max/step)*step);
-        const y=(v:number)=>top+(hi-v)/(hi-lo)*plotH;
-        const svg=document.createElementNS(NS,"svg");svg.setAttribute("class","vpp-svg");svg.setAttribute("width",String(drawW));svg.setAttribute("height",String(drawH));svg.setAttribute("viewBox","0 0 "+drawW+" "+drawH);svg.setAttribute("role","group");svg.setAttribute("aria-label","Volume por produto, em quilogramas");scroll.appendChild(svg);
-        const defs=node(svg,"defs");
-        palette.forEach((c,i)=>{const pattern=node(defs,"pattern",{id:this.prefix+"p"+i,width:6,height:6,patternUnits:"userSpaceOnUse",patternTransform:"rotate(45)"});node(pattern,"rect",{width:6,height:6,fill:c.pale});node(pattern,"line",{x1:0,y1:0,x2:0,y2:6,stroke:c.edge,"stroke-width":1});});
-        const abs=Math.max(Math.abs(lo),Math.abs(hi));
-        for(let i=0,ct=Math.round((hi-lo)/step);i<=ct&&i<20;i++){
-            const v=lo+i*step,yy=y(v);
-            node(svg,"line",{x1:left,x2:drawW-right,y1:yy,y2:yy,stroke:Math.abs(v)<step/100?base:grid,"stroke-width":1});
-            if(this.settings.eixoY)node(svg,"text",{x:left-9,y:yy+3.5,"text-anchor":"end","font-size":10,fill:sub},Math.abs(v)<step/100?"0":axis(v,abs));
-        }
-        if(this.settings.eixoY)node(svg,"text",{x:15,y:top+plotH/2,transform:"rotate(-90 15 "+(top+plotH/2)+")","text-anchor":"middle","font-size":11,fill:fg},"Volume (Kg)");
-        const groupW=plotW/data.length,slotW=groupW*0.19,planW=slotW*.83,actualW=slotW*.44;
-        const zero=y(0);
-        for(let i=0;i<data.length;i++){
-            const p=data[i],cx=left+(i+.5)*groupW;
-            const label=node(svg,"text",{x:cx,y:top+plotH+19,"text-anchor":"middle","font-size":11,fill:fg,tabindex:0,role:"button",cursor:"pointer","aria-label":"Selecionar variedade "+p.name},p.name);
-            // Truncation by width; preserve the full value in tooltip/title.
-            const maxChars=Math.max(5,Math.floor((groupW-6)/6.1));
-            if(p.name.length>maxChars){label.textContent=p.name.slice(0,maxChars-1)+"…";node(label,"title",{},p.name);}
-            label.addEventListener("click",e=>this.select(p.id,e));
-            label.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();this.select(p.id,e);}});
-            label.addEventListener("contextmenu",e=>{if(this.host.hostCapabilities?.allowInteractions===false)return;e.preventDefault();e.stopPropagation();this.selection.showContextMenu(p.id,{x:e.clientX,y:e.clientY});});
-            this.labels.push({el:label,id:p.id});
-            for(let j=0;j<4;j++){
-                const q=p.points[j];if(!q)continue;
-                const c=palette[j],x=cx+(j-1.5)*slotW;
-                const a=q.actual??0,f=q.forecast??0;
-                const g=node(svg,"g",{class:"vpp-point",role:"button",tabindex:0,"aria-label":p.name+", "+c.name+", realizado "+full(q.actual)+", previsão "+full(q.forecast),"aria-pressed":"false"});
-                const mark=(v:number,w:number,fill:string,stroke?:string)=>{const yy=y(v);node(g,"rect",{x:x-w/2,y:Math.min(yy,zero),width:w,height:Math.max(0,Math.abs(yy-zero)),fill,...(stroke?{stroke,"stroke-width":.7}:{})});};
-                if(q.forecast!==null&&f!==0)mark(f,planW,"url(#"+this.prefix+"p"+j+")",c.edge);
-                if(q.actual!==null&&a!==0)mark(a,actualW,c.solid);
-                const hitTop=Math.min(y(a),y(f),zero),hitBottom=Math.max(y(a),y(f),zero);
-                node(g,"rect",{class:"vpp-focus",x:x-slotW/2,y:hitTop-2,width:slotW,height:Math.max(5,hitBottom-hitTop+4),fill:"transparent",stroke:"none"});
-                if(this.settings.rotulos&&q.actual!==null&&slotW>=13){
-                    const ly=y(a)+(a<0?-3:-4);
-                    if(slotW>=42)node(g,"text",{x,y:ly,"text-anchor":"middle","font-size":9,fill:fg,"pointer-events":"none"},axis(a,abs));
-                    else node(g,"text",{x:x+3,y:ly,transform:"rotate(-90 "+(x+3)+" "+ly+")","text-anchor":"start","font-size":9,fill:fg,"pointer-events":"none"},axis(a,abs));
-                }
-                const tips:powerbi.extensibility.VisualTooltipDataItem[]=[
-                    {displayName:"Variedade",value:p.name},{displayName:"Classificação",value:c.name,color:c.solid},
-                    {displayName:"Realizado",value:full(q.actual)},{displayName:"Prev. Rev.",value:full(q.forecast)},
-                ];
-                if(q.actual!==null&&q.forecast!==null) {
-                    tips.push({displayName:"Diferença (realizado − previsão)",value:full(a-f)});
-                    if(f!==0)tips.push({displayName:"Realizado / Prev. Rev.",value:afmt.format(100*a/f)+"%"});
-                }
-                const tooltip=this.host.tooltipService;
-                g.addEventListener("pointerenter",e=>{if(tooltip.enabled())tooltip.show({coordinates:[e.clientX,e.clientY],isTouchEvent:e.pointerType==="touch",dataItems:tips,identities:[q.id]});});
-                g.addEventListener("pointermove",e=>{if(tooltip.enabled())tooltip.move({coordinates:[e.clientX,e.clientY],isTouchEvent:e.pointerType==="touch",dataItems:tips,identities:[q.id]});});
-                g.addEventListener("pointerleave",()=>tooltip.hide({isTouchEvent:false,immediately:true}));
-                g.addEventListener("click",e=>this.select(q.id,e));
-                g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();this.select(q.id,e);}});
-                g.addEventListener("contextmenu",e=>{if(this.host.hostCapabilities?.allowInteractions===false)return;e.preventDefault();e.stopPropagation();this.selection.showContextMenu(q.id,{x:e.clientX,y:e.clientY});});
-                this.active.push({el:g,point:q});
-            }
-        }
-        scroll.scrollLeft=oldScroll;this.applySelection();
-    }
-    public getFormattingModel():FormattingModel{
-        const items:[keyof Settings,string][]=[["legenda","Mostrar legenda"],["eixoY","Mostrar eixo Y"],["rotulos","Mostrar valores realizados"],["ordenar","Ordenar por realizado (decrescente)"]];
-        const descriptors=items.map(([k])=>({objectName:"aparencia",propertyName:k}));
-        return {cards:[{uid:"aparencia-card",displayName:"Gráfico",groups:[{uid:"aparencia-group",displayName:"Exibição",slices:items.map(([k,d])=>({uid:k+"-slice",displayName:d,control:{type:powerbi.visuals.FormattingComponent.ToggleSwitch,properties:{descriptor:{objectName:"aparencia",propertyName:k},value:this.settings[k]}}}))}],revertToDefaultDescriptors:descriptors}]};
-    }
-    public destroy():void{this.host.tooltipService.hide({isTouchEvent:false,immediately:true});this.root.remove();}
+    const f=this.n("rotulagem","fonte"),inside=this.s("rotulagem","posicao")==="inside",unit=this.s("rotulagem","unidade"),dec=this.n("rotulagem","decimais");
+    const kinds:string[]=[];if(this.b("aparencia","rotulos"))kinds.push(this.s("rotulagem","metrica")==="modo"?this.mode:this.s("rotulagem","metrica"));
+    for(const [flag,k] of [["atingimento","atingimento"],["deltaKg","desvioKg"],["deltaPct","desvioPct"]])if(this.b("rotulagem",flag)&&!kinds.includes(k))kinds.push(k);
+    const anchor=y(v??0);kinds.forEach((k,z)=>{
+      const val=metric(point,k),txt=fmt(val,k,unit,dec,false);
+      // Text is omitted if the allocated slot is too narrow; full values are always in the tooltip.
+      if(txt.length*f*.54>slot-2)return;
+      const fitting=inside&&z===0&&Math.abs(anchor-zero)>f+5;
+      const yy=fitting?anchor+(v!==null&&v<0?-4:f+2):v!==null&&v<0?anchor+(z+1)*(f+2):anchor-(z+1)*(f+2)+f-1;
+      svg(g,"text",{x,y:clamp(yy,f+1,h-bottom+bottomExtra-1),fill:fitting?this.bg:k.startsWith("desvio")?this.sign(val):this.fg,"text-anchor":"middle","font-size":f,"font-family":(this.s("rotulagem","familia")+", Arial, sans-serif"),"pointer-events":"none"},txt);
+    });
+    svg(g,"rect",{class:"vpp-focus",x:x-slot/2+1,y:top,width:Math.max(1,slot-2),height:plotH,fill:"transparent"});
+    g.addEventListener("click",e=>this.select(point.id,e));g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();this.select(point.id,e);}});
+    g.addEventListener("mouseenter",e=>this.showTip(e,point,only));g.addEventListener("mousemove",e=>this.moveTip(e,point));g.addEventListener("mouseleave",()=>this.hideTip());
+    g.addEventListener("contextmenu",e=>{if(this.allowed()){e.preventDefault();e.stopPropagation();this.selection.showContextMenu(point.id,{x:e.clientX,y:e.clientY});}});
+    this.points.push({el:g,point});
+   });
+   if(showX){
+    const yy=h-bottom+bottomExtra+xf+4,t=svg(s,"text",{x:center,y:yy,"text-anchor":rotation?"end":"middle","font-size":xf,"font-family":(this.s("eixos","familiaX")+", Arial, sans-serif"),fill:this.fg,tabindex:this.allowed()?0:-1,class:"vpp-xlabel"});
+    const name=p.name;const limit=Math.max(3,Math.floor((rotation?90:groupW-5)/(xf*.56)));
+    if(rotation){t.setAttribute("transform","rotate("+rotation+" "+center+" "+yy+")");t.textContent=name.length>limit?name.slice(0,limit-1)+"…":name;}
+    else if(this.b("eixos","quebra")&&name.length>limit){let cut=name.lastIndexOf(" ",limit);if(cut<1)cut=limit;svg(t,"tspan",{x:center,dy:0},name.slice(0,cut));const second=name.slice(cut).trim();svg(t,"tspan",{x:center,dy:xf+2},second.length>limit?second.slice(0,limit-1)+"…":second);}
+    else t.textContent=name.length>limit?name.slice(0,limit-1)+"…":name;
+    svg(t,"title",{},name);t.addEventListener("click",e=>this.select(p.id,e));t.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();this.select(p.id,e);}});this.labels.push({el:t,id:p.id});
+   }
+  });
+ }
+ private tipItems(p:Point,only:boolean){
+  return [...(!only?[{displayName:"Variedade",value:p.product}]:[]),{displayName:"Classificação",value:NAMES[p.category]},{displayName:"Realizado",value:fmt(p.actual,"realizado","kg",2)},{displayName:"Prev. Rev.",value:fmt(p.forecast,"realizado","kg",2)},{displayName:"Desvio (Kg)",value:fmt(metric(p,"desvioKg"),"desvioKg","kg",2)},{displayName:"Desvio (%)",value:fmt(metric(p,"desvioPct"),"desvioPct","kg",2)},{displayName:"Atingimento",value:fmt(metric(p,"atingimento"),"atingimento","kg",2)},...p.extra];
+ }
+ private showTip(e:MouseEvent,p:Point,only:boolean){
+  const items=this.tipItems(p,only);
+  if(this.b("interacao","tooltip")&&this.root.clientHeight>=145&&this.root.clientWidth>=185){
+   this.tip=html(this.root,"div","vpp-tooltip");this.tip.style.color=this.fg;this.tip.style.background=this.bg;html(this.tip,"strong","",only?NAMES[p.category]:p.product);
+   for(const i of items){const row=html(this.tip,"div","vpp-tip-row");html(row,"span","",i.displayName);html(row,"b","",i.value);}
+   const v=metric(p,"atingimento");if(v!==null){const track=html(this.tip,"div","vpp-track");const fill=html(track,"div","vpp-fill");fill.style.width=clamp(v,0,100)+"%";fill.style.background=this.sign(v-100);}
+   this.moveTip(e,p);
+  }else if(this.host.tooltipService.enabled())this.host.tooltipService.show({coordinates:[e.clientX,e.clientY],isTouchEvent:false,dataItems:items,identities:[p.id]});
+ }
+ private moveTip(e:MouseEvent,p:Point){
+  if(this.tip){const b=this.root.getBoundingClientRect();this.tip.style.left=clamp(e.clientX-b.left+12,0,Math.max(0,b.width-this.tip.offsetWidth-3))+"px";this.tip.style.top=clamp(e.clientY-b.top+12,0,Math.max(0,b.height-this.tip.offsetHeight-3))+"px";}
+  else if(this.host.tooltipService.enabled())this.host.tooltipService.move({coordinates:[e.clientX,e.clientY],isTouchEvent:false,dataItems:this.tipItems(p,this.only),identities:[p.id]});
+ }
+ private hideTip(){this.tip?.remove();this.tip=undefined;this.host.tooltipService.hide({isTouchEvent:false,immediately:true});}
+ public getFormattingModel():FormattingModel{
+  return {cards:GROUPS.map(g=>({uid:g.name,displayName:g.label,groups:[{uid:g.name+"_group",displayName:g.label,slices:g.items.map(i=>{
+   const v=this.config[g.name][i.key],descriptor={objectName:g.name,propertyName:i.key};
+   const type=i.kind==="bool"?"ToggleSwitch":i.kind==="number"?"NumUpDown":i.kind==="color"?"ColorPicker":"Dropdown";
+   const value=i.kind==="color"?{value:v}:i.kind==="enum"?i.items?.find(a=>a.value===v):v;
+   return {uid:g.name+"_"+i.key,displayName:i.label,control:{type,properties:{descriptor,value,...(i.kind==="enum"?{items:i.items}:{}),...(i.kind==="number"?{options:{minValue:{type:0,value:i.min},maxValue:{type:1,value:i.max}}}:{})}}};
+  })}],revertToDefaultDescriptors:g.items.map(i=>({objectName:g.name,propertyName:i.key}))}))} as unknown as FormattingModel;
+ }
 }

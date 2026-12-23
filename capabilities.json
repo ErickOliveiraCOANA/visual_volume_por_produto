@@ -2,12 +2,12 @@
   "dataRoles": [
     {
       "name": "variedade",
-      "displayName": "Variedade (eixo X)",
+      "displayName": "Variedade (eixo X opcional)",
       "kind": "Grouping"
     },
     {
       "name": "classificacao",
-      "displayName": "Classificação (legenda)",
+      "displayName": "Classificação (legenda ou eixo X)",
       "kind": "Grouping"
     },
     {
@@ -18,6 +18,11 @@
     {
       "name": "previsao",
       "displayName": "Prev. Rev. (Kg)",
+      "kind": "Measure"
+    },
+    {
+      "name": "tooltip",
+      "displayName": "Campos adicionais de tooltip",
       "kind": "Measure"
     }
   ],
@@ -37,6 +42,9 @@
           },
           "previsao": {
             "max": 1
+          },
+          "tooltip": {
+            "max": 10
           }
         }
       ],
@@ -64,6 +72,11 @@
                 "bind": {
                   "to": "previsao"
                 }
+              },
+              {
+                "for": {
+                  "in": "tooltip"
+                }
               }
             ],
             "dataReductionAlgorithm": {
@@ -74,12 +87,109 @@
           }
         }
       }
+    },
+    {
+      "conditions": [
+        {
+          "variedade": {
+            "max": 0
+          },
+          "classificacao": {
+            "min": 1,
+            "max": 1
+          },
+          "realizado": {
+            "max": 1
+          },
+          "previsao": {
+            "max": 1
+          },
+          "tooltip": {
+            "max": 10
+          }
+        }
+      ],
+      "categorical": {
+        "categories": {
+          "for": {
+            "in": "classificacao"
+          },
+          "dataReductionAlgorithm": {
+            "top": {
+              "count": 1000
+            }
+          }
+        },
+        "values": {
+          "select": [
+            {
+              "bind": {
+                "to": "realizado"
+              }
+            },
+            {
+              "bind": {
+                "to": "previsao"
+              }
+            },
+            {
+              "for": {
+                "in": "tooltip"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "objects": {
     "aparencia": {
       "displayName": "Gráfico",
       "properties": {
+        "modo": {
+          "displayName": "Modo",
+          "type": {
+            "enumeration": [
+              {
+                "value": "volume",
+                "displayName": "Volume"
+              },
+              {
+                "value": "atingimento",
+                "displayName": "Atingimento (%)"
+              },
+              {
+                "value": "desvioKg",
+                "displayName": "Desvio (Kg)"
+              },
+              {
+                "value": "desvioPct",
+                "displayName": "Desvio (%)"
+              }
+            ]
+          }
+        },
+        "layout": {
+          "displayName": "Layout",
+          "type": {
+            "enumeration": [
+              {
+                "value": "grouped",
+                "displayName": "Colunas agrupadas"
+              },
+              {
+                "value": "multiples",
+                "displayName": "Pequenos múltiplos"
+              }
+            ]
+          }
+        },
+        "controles": {
+          "displayName": "Mostrar controles no visual",
+          "type": {
+            "bool": true
+          }
+        },
         "legenda": {
           "displayName": "Mostrar legenda",
           "type": {
@@ -93,13 +203,622 @@
           }
         },
         "rotulos": {
-          "displayName": "Mostrar valores realizados",
+          "displayName": "Mostrar rótulos",
           "type": {
             "bool": true
           }
         },
         "ordenar": {
-          "displayName": "Ordenar por realizado (decrescente)",
+          "displayName": "Ordenação personalizada",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
+    "barras": {
+      "displayName": "Colunas",
+      "properties": {
+        "larguraPrev": {
+          "displayName": "Largura da previsão (%)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "larguraReal": {
+          "displayName": "Largura do realizado (%)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "espaco": {
+          "displayName": "Espaço entre grupos (%)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "opacidade": {
+          "displayName": "Opacidade da previsão (%)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "hachura": {
+          "displayName": "Hachura da previsão",
+          "type": {
+            "bool": true
+          }
+        },
+        "borda": {
+          "displayName": "Borda da previsão",
+          "type": {
+            "bool": true
+          }
+        },
+        "linhaMeta": {
+          "displayName": "Linha tracejada da previsão",
+          "type": {
+            "bool": true
+          }
+        },
+        "densidade": {
+          "displayName": "Largura mínima por categoria (px)",
+          "type": {
+            "numeric": true
+          }
+        }
+      }
+    },
+    "cores": {
+      "displayName": "Cores",
+      "properties": {
+        "uk": {
+          "displayName": "UK/USA/RIK",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "eu": {
+          "displayName": "EU/COA",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "crz": {
+          "displayName": "EU (-)/CRZ",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "gen": {
+          "displayName": "GEN/RX",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "positivo": {
+          "displayName": "Desvio positivo",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        },
+        "negativo": {
+          "displayName": "Desvio negativo",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "rotulagem": {
+      "displayName": "Rótulos",
+      "properties": {
+        "familia": {
+          "displayName": "Família da fonte",
+          "type": {
+            "enumeration": [
+              {
+                "value": "Segoe UI",
+                "displayName": "Segoe UI"
+              },
+              {
+                "value": "Arial",
+                "displayName": "Arial"
+              },
+              {
+                "value": "Calibri",
+                "displayName": "Calibri"
+              },
+              {
+                "value": "Verdana",
+                "displayName": "Verdana"
+              },
+              {
+                "value": "Tahoma",
+                "displayName": "Tahoma"
+              }
+            ]
+          }
+        },
+        "atingimento": {
+          "displayName": "Rótulo de atingimento %",
+          "type": {
+            "bool": true
+          }
+        },
+        "deltaKg": {
+          "displayName": "Rótulo de desvio Kg",
+          "type": {
+            "bool": true
+          }
+        },
+        "deltaPct": {
+          "displayName": "Rótulo de desvio %",
+          "type": {
+            "bool": true
+          }
+        },
+        "metrica": {
+          "displayName": "Valor principal",
+          "type": {
+            "enumeration": [
+              {
+                "value": "modo",
+                "displayName": "Conforme modo"
+              },
+              {
+                "value": "realizado",
+                "displayName": "Realizado"
+              },
+              {
+                "value": "previsao",
+                "displayName": "Prev. Rev."
+              },
+              {
+                "value": "atingimento",
+                "displayName": "Atingimento"
+              },
+              {
+                "value": "desvioKg",
+                "displayName": "Desvio Kg"
+              },
+              {
+                "value": "desvioPct",
+                "displayName": "Desvio %"
+              }
+            ]
+          }
+        },
+        "posicao": {
+          "displayName": "Posição",
+          "type": {
+            "enumeration": [
+              {
+                "value": "outside",
+                "displayName": "Fora da barra"
+              },
+              {
+                "value": "inside",
+                "displayName": "Dentro da barra"
+              }
+            ]
+          }
+        },
+        "fonte": {
+          "displayName": "Tamanho da fonte",
+          "type": {
+            "numeric": true
+          }
+        },
+        "decimais": {
+          "displayName": "Casas decimais",
+          "type": {
+            "numeric": true
+          }
+        },
+        "unidade": {
+          "displayName": "Unidade",
+          "type": {
+            "enumeration": [
+              {
+                "value": "auto",
+                "displayName": "Automático"
+              },
+              {
+                "value": "kg",
+                "displayName": "Kg"
+              },
+              {
+                "value": "mil",
+                "displayName": "Mil Kg"
+              },
+              {
+                "value": "mi",
+                "displayName": "Milhões Kg"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "eixos": {
+      "displayName": "Eixos",
+      "properties": {
+        "familiaX": {
+          "displayName": "Fonte eixo X",
+          "type": {
+            "enumeration": [
+              {
+                "value": "Segoe UI",
+                "displayName": "Segoe UI"
+              },
+              {
+                "value": "Arial",
+                "displayName": "Arial"
+              },
+              {
+                "value": "Calibri",
+                "displayName": "Calibri"
+              },
+              {
+                "value": "Verdana",
+                "displayName": "Verdana"
+              },
+              {
+                "value": "Tahoma",
+                "displayName": "Tahoma"
+              }
+            ]
+          }
+        },
+        "familiaY": {
+          "displayName": "Fonte eixo Y",
+          "type": {
+            "enumeration": [
+              {
+                "value": "Segoe UI",
+                "displayName": "Segoe UI"
+              },
+              {
+                "value": "Arial",
+                "displayName": "Arial"
+              },
+              {
+                "value": "Calibri",
+                "displayName": "Calibri"
+              },
+              {
+                "value": "Verdana",
+                "displayName": "Verdana"
+              },
+              {
+                "value": "Tahoma",
+                "displayName": "Tahoma"
+              }
+            ]
+          }
+        },
+        "eixoX": {
+          "displayName": "Mostrar eixo X",
+          "type": {
+            "bool": true
+          }
+        },
+        "quebra": {
+          "displayName": "Quebrar nomes longos",
+          "type": {
+            "bool": true
+          }
+        },
+        "rotacao": {
+          "displayName": "Rotação do eixo X",
+          "type": {
+            "enumeration": [
+              {
+                "value": "0",
+                "displayName": "Horizontal"
+              },
+              {
+                "value": "-45",
+                "displayName": "45°"
+              },
+              {
+                "value": "-90",
+                "displayName": "90°"
+              }
+            ]
+          }
+        },
+        "fonteX": {
+          "displayName": "Fonte eixo X",
+          "type": {
+            "numeric": true
+          }
+        },
+        "grade": {
+          "displayName": "Linhas de grade",
+          "type": {
+            "bool": true
+          }
+        },
+        "tituloY": {
+          "displayName": "Título do eixo Y",
+          "type": {
+            "bool": true
+          }
+        },
+        "automatico": {
+          "displayName": "Escala automática",
+          "type": {
+            "bool": true
+          }
+        },
+        "minimo": {
+          "displayName": "Mínimo manual",
+          "type": {
+            "numeric": true
+          }
+        },
+        "maximo": {
+          "displayName": "Máximo manual",
+          "type": {
+            "numeric": true
+          }
+        },
+        "unidadeY": {
+          "displayName": "Unidade eixo Y",
+          "type": {
+            "enumeration": [
+              {
+                "value": "auto",
+                "displayName": "Automático"
+              },
+              {
+                "value": "kg",
+                "displayName": "Kg"
+              },
+              {
+                "value": "mil",
+                "displayName": "Mil Kg"
+              },
+              {
+                "value": "mi",
+                "displayName": "Milhões Kg"
+              }
+            ]
+          }
+        },
+        "fonteY": {
+          "displayName": "Fonte eixo Y",
+          "type": {
+            "numeric": true
+          }
+        },
+        "decimaisY": {
+          "displayName": "Casas decimais eixo Y",
+          "type": {
+            "numeric": true
+          }
+        }
+      }
+    },
+    "legenda": {
+      "displayName": "Legenda",
+      "properties": {
+        "familia": {
+          "displayName": "Família da fonte",
+          "type": {
+            "enumeration": [
+              {
+                "value": "Segoe UI",
+                "displayName": "Segoe UI"
+              },
+              {
+                "value": "Arial",
+                "displayName": "Arial"
+              },
+              {
+                "value": "Calibri",
+                "displayName": "Calibri"
+              },
+              {
+                "value": "Verdana",
+                "displayName": "Verdana"
+              },
+              {
+                "value": "Tahoma",
+                "displayName": "Tahoma"
+              }
+            ]
+          }
+        },
+        "posicao": {
+          "displayName": "Posição",
+          "type": {
+            "enumeration": [
+              {
+                "value": "top",
+                "displayName": "Superior"
+              },
+              {
+                "value": "bottom",
+                "displayName": "Inferior"
+              },
+              {
+                "value": "left",
+                "displayName": "Esquerda"
+              },
+              {
+                "value": "right",
+                "displayName": "Direita"
+              }
+            ]
+          }
+        },
+        "fonte": {
+          "displayName": "Tamanho da fonte",
+          "type": {
+            "numeric": true
+          }
+        }
+      }
+    },
+    "analise": {
+      "displayName": "Ordenação e navegação",
+      "properties": {
+        "criterio": {
+          "displayName": "Ordenar por",
+          "type": {
+            "enumeration": [
+              {
+                "value": "auto",
+                "displayName": "Padrão"
+              },
+              {
+                "value": "realizado",
+                "displayName": "Realizado"
+              },
+              {
+                "value": "previsao",
+                "displayName": "Prev. Rev."
+              },
+              {
+                "value": "desvioKg",
+                "displayName": "Desvio Kg"
+              },
+              {
+                "value": "desvioPct",
+                "displayName": "Desvio %"
+              },
+              {
+                "value": "atingimento",
+                "displayName": "Atingimento"
+              },
+              {
+                "value": "nome",
+                "displayName": "Nome"
+              },
+              {
+                "value": "original",
+                "displayName": "Ordem do modelo"
+              }
+            ]
+          }
+        },
+        "ascendente": {
+          "displayName": "Ordem crescente",
+          "type": {
+            "bool": true
+          }
+        },
+        "topN": {
+          "displayName": "Top N (0 = todos)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "zoom": {
+          "displayName": "Zoom horizontal (%)",
+          "type": {
+            "numeric": true
+          }
+        }
+      }
+    },
+    "kpis": {
+      "displayName": "Indicadores consolidados",
+      "properties": {
+        "mostrar": {
+          "displayName": "Mostrar KPIs",
+          "type": {
+            "bool": true
+          }
+        },
+        "realizado": {
+          "displayName": "Realizado",
+          "type": {
+            "bool": true
+          }
+        },
+        "previsao": {
+          "displayName": "Prev. Rev.",
+          "type": {
+            "bool": true
+          }
+        },
+        "atingimento": {
+          "displayName": "Atingimento",
+          "type": {
+            "bool": true
+          }
+        },
+        "desvio": {
+          "displayName": "Desvio Kg",
+          "type": {
+            "bool": true
+          }
+        },
+        "desvioPct": {
+          "displayName": "Desvio %",
+          "type": {
+            "bool": true
+          }
+        },
+        "progresso": {
+          "displayName": "Barra de progresso",
+          "type": {
+            "bool": true
+          }
+        }
+      }
+    },
+    "interacao": {
+      "displayName": "Interatividade",
+      "properties": {
+        "selecao": {
+          "displayName": "Habilitar seleção",
+          "type": {
+            "bool": true
+          }
+        },
+        "dim": {
+          "displayName": "Opacidade sem seleção (%)",
+          "type": {
+            "numeric": true
+          }
+        },
+        "tooltip": {
+          "displayName": "Tooltip enriquecido",
+          "type": {
+            "bool": true
+          }
+        },
+        "highlight": {
+          "displayName": "Realce cruzado",
           "type": {
             "bool": true
           }
@@ -108,14 +827,16 @@
     }
   },
   "privileges": [],
-  "supportsHighlight": false,
+  "supportsHighlight": true,
   "supportsKeyboardFocus": true,
   "tooltips": {
     "supportedTypes": {
       "default": true,
       "canvas": true
     },
-    "roles": []
+    "roles": [
+      "tooltip"
+    ]
   },
   "supportsMultiVisualSelection": true
 }
